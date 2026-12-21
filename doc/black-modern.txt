@@ -1,0 +1,219 @@
+*black-modern.txt*        VSCode Black Modern themes with glow and gradients
+
+==============================================================================
+CONTENTS                                               *black-modern-contents*
+
+  1. Introduction ............................. |black-modern-introduction|
+  2. Installation ............................. |black-modern-install|
+  3. Colorschemes ............................. |black-modern-colorschemes|
+  4. Configuration ............................ |black-modern-config|
+  5. Effects .................................. |black-modern-effects|
+  6. Commands ................................. |black-modern-commands|
+  7. Lua API .................................. |black-modern-api|
+  8. Performance .............................. |black-modern-performance|
+  9. Limitations .............................. |black-modern-limitations|
+
+==============================================================================
+                                                                *black-modern*
+1. INTRODUCTION                                    *black-modern-introduction*
+
+Neovim port of the VSCode Black Modern IntelliJ plugin: four dark
+colorschemes and the plugin's per-character text gradients and glow.
+
+Gradients recolor each character of a token along the colors of its style.
+Glow tints the cell background behind a token and fades out over a few
+neighboring cells (a terminal cannot blur, so the halo is horizontal).
+
+Requirements:
+- Neovim 0.10 or newer (0.12+ uses the `on_range` decoration callback).
+- 'termguicolors' enabled.
+- Tree-sitter highlighting in the buffer for effects (|treesitter-highlight|).
+  Colorschemes work without it.
+
+Run |:checkhealth| `black-modern` to verify the setup.
+
+==============================================================================
+2. INSTALLATION                                         *black-modern-install*
+
+The Neovim plugin lives at the repository root (`lua/`, `colors/`,
+`plugin/`, `doc/`). With lazy.nvim: >lua
+
+    {
+      'eurror/vscode-black-modern',
+      lazy = false,
+      priority = 1000,
+      config = function()
+        require('black-modern').setup({
+          effects = { glow_radius = 12 },
+        })
+        vim.cmd.colorscheme('rainy-noir')
+      end,
+    }
+<
+With the built-in package manager (Neovim 0.12+): >lua
+
+    vim.pack.add({ 'https://github.com/eurror/vscode-black-modern' })
+    vim.cmd.colorscheme('neon-overdrive')
+<
+|black-modern.setup()| is optional; colorschemes load with the defaults.
+
+==============================================================================
+3. COLORSCHEMES                                    *black-modern-colorschemes*
+
+`vscode-black`      VS Code Dark Modern colors on a black editor. No effects
+                  unless `effects.all_schemes` is set.
+`christmas-night`   Festive palette. Gradients come from the preset selected
+                  by `effects.preset`; keywords, functions, types, numbers
+                  and constants glow in their own color.
+`rainy-noir`        Near-black editor (`#0F1113`) with subdued gray syntax.
+                  Fixed semantic gradients for keywords, functions, types,
+                  numbers and strings; glow on keywords and functions.
+`neon-overdrive`    Cyberpunk palette on `#0D0B1A`. Synthwave keywords, Ice
+                  Hack functions, Toxic constants, Voltage strings and
+                  Plasma types, each with its own glow.
+
+Each colorscheme sets UI, diagnostic, LSP, legacy syntax, tree-sitter and
+terminal colors. Use `on_highlights` (|black-modern-config|) to adjust them.
+
+==============================================================================
+4. CONFIGURATION                                         *black-modern-config*
+
+                                                        *black-modern.setup()*
+`require('black-modern').setup({opts})`
+
+Merges {opts} over the defaults. Numbers are clamped to their ranges and
+values of a wrong type fall back to the default. Defaults: >lua
+
+    require('black-modern').setup({
+      effects = {
+        enabled = true,        -- global switch for glow and gradient
+        glow = true,           -- glow behind text
+        gradient = true,       -- per-character gradient
+        all_schemes = false,   -- hue-shift effects for vscode-black and
+                               -- colorschemes of other plugins
+        glow_radius = 6,       -- px, 1..24: christmas-night and all_schemes
+        glow_opacity = 60,     -- %, 0..100: all_schemes glow
+        hue_shift = 45,        -- degrees, -180..180: all_schemes gradient
+        preset = 'christmas',  -- christmas-night preset, see below
+        glow_intensity = 0.5,  -- 0..1, how strongly glow tints the cell
+        cell_width = 9,        -- px per terminal cell, converts radii to
+                               -- cells
+        gradient_steps = 32,   -- 2..64 quantized colors per gradient
+        max_columns = 1024,    -- longer lines get no effects
+      },
+      -- Called with all highlight groups before they are applied.
+      on_highlights = function(groups, palette) end,
+    })
+<
+`effects.preset` selects the Christmas Night gradients:
+  `christmas`     all presets below at once (default)
+  `candy-cane`    keywords
+  `golden-star`   functions
+  `pine`          strings
+  `frost`         types
+  `aurora`        constants
+
+`on_highlights` receives a table of |nvim_set_hl()| definitions keyed by
+group name and the palette (`palette.name`, `palette.ui`, `palette.syntax`,
+...). Modify the table in place: >lua
+
+    on_highlights = function(groups, palette)
+      groups.Comment.italic = false
+      if palette.name == 'rainy-noir' then
+        groups.CursorLine = { bg = '#16191c' }
+      end
+    end
+<
+==============================================================================
+5. EFFECTS                                              *black-modern-effects*
+
+Effects follow the IntelliJ plugin:
+
+- Rainy Noir and Neon Overdrive pick a style from the token's syntax color.
+  Ranges with an error diagnostic use the error style (Neon Sign in Rainy
+  Noir); ranges with a warning get no effects and keep their underline.
+  Like the underlines, these ranges follow edits until the next publish.
+- Christmas Night recolors tokens with the selected preset and glows with
+  per-role opacity. Diagnostics do not change its effects.
+- With `all_schemes`, any other colorscheme gets a gradient from the text
+  color to the same color rotated by `hue_shift` degrees (grays stay as
+  they are) and a glow of the text color at `glow_opacity`.
+
+When both effects are active, the glow takes the first gradient color.
+A glow radius of 6 px stays within the token; 12 px adds one halo cell and
+24 px three (with `cell_width = 9`).
+
+Effects are drawn above tree-sitter and LSP semantic token highlights and
+below diagnostic highlights, and only set the foreground or background, so
+bold, italic and underlines of the syntax groups are kept.
+
+==============================================================================
+6. COMMANDS                                            *black-modern-commands*
+
+                                                                *:BlackModern*
+:BlackModern enable [effects|glow|gradient]
+:BlackModern disable [effects|glow|gradient]
+:BlackModern toggle [effects|glow|gradient]
+        Switch all effects (the default) or only glow or gradient.
+
+:BlackModern preset {id}
+        Select the Christmas Night preset, see |black-modern-config|.
+
+Arguments complete with <Tab>.
+
+==============================================================================
+7. LUA API                                                  *black-modern-api*
+
+`require('black-modern')` provides:
+
+setup({opts})                                     See |black-modern.setup()|.
+
+config()                                        *black-modern.config()*
+        Returns a copy of the effective configuration.
+
+load({name})                                    *black-modern.load()*
+        Applies a bundled colorscheme; equivalent to `:colorscheme {name}`.
+
+set_effects({patch})                            *black-modern.set_effects()*
+        Updates `effects` options at runtime and redraws, e.g. >lua
+            require('black-modern').set_effects({ glow_radius = 24 })
+<
+profile()                                       *black-modern.profile()*
+        Returns the active effect profile, or nil when effects are off for
+        the current colorscheme.
+
+==============================================================================
+8. PERFORMANCE                                      *black-modern-performance*
+
+Effects are drawn by one decoration provider
+(|nvim_set_decoration_provider()|) with ephemeral extmarks, only for the rows
+being redrawn: nothing is stored in the buffer and offscreen text costs
+nothing.
+
+- Tree-sitter captures are collected in batches of up to 128 rows and the
+  computed decorations are cached per row (at most 2048 rows per buffer).
+- Edits shift the cache (|nvim_buf_attach()| `on_bytes`); a reparse drops
+  only the rows whose syntax changed.
+- Gradient colors are quantized to `gradient_steps` levels, so highlight
+  groups are shared and created once per color.
+- Buffers without tree-sitter highlighting and colorschemes without effects
+  are skipped before any work.
+
+Measured on a 100 000 line Lua buffer, 160x50 grid, `neon-overdrive`
+(time per redraw, effects on vs. off): scrolling one line about +0.06 ms,
+one page about +1.5 ms, typing a character about +0.1 ms. Most of the page
+cost is the tree-sitter query itself.
+
+Lower `max_columns` for files with very long lines (minified code).
+
+==============================================================================
+9. LIMITATIONS                                      *black-modern-limitations*
+
+- Effects need tree-sitter highlighting; legacy |:syntax| buffers only get
+  the colorscheme.
+- Styles come from tree-sitter captures, not LSP semantic tokens.
+- Glow is a horizontal background tint blended with the |hl-Normal|
+  background, so it is slightly off on |hl-CursorLine|.
+- Lines longer than `max_columns` bytes get no effects.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
