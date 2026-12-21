@@ -11,56 +11,56 @@ local engine
 
 --- The engine is created on first need, so disabled effects cost nothing.
 local function ensure_engine()
-	if not engine and config.effects.enabled then
-		engine = require("black-modern.effects").new(config)
-		return true
-	end
-	return false
+  if not engine and config.effects.enabled then
+    engine = require("black-modern.effects").new(config)
+    return true
+  end
+  return false
 end
 
 local function sync_engine()
-	if engine then
-		engine:configure(config)
-	elseif ensure_engine() then
-		vim.api.nvim__redraw({ valid = false, flush = true })
-	end
+  if engine then
+    engine:configure(config)
+  elseif ensure_engine() then
+    vim.api.nvim__redraw({ valid = false, flush = true })
+  end
 end
 
 --- Configures themes and effects. Optional: themes load with defaults without it.
 ---@param opts? table See |black-modern-config|.
 function M.setup(opts)
-	config = Config.new(opts)
-	sync_engine()
+  config = Config.new(opts)
+  sync_engine()
 end
 
 ---@return BlackModern.Config
 function M.config()
-	return vim.deepcopy(config)
+  return vim.deepcopy(config)
 end
 
 --- Applies a bundled colorscheme; used by the `colors/*.lua` files.
 ---@param name string
 function M.load(name)
-	local palette = Palettes.get(name)
-	if not palette then
-		error(("black-modern: unknown colorscheme %q"):format(name))
-	end
-	require("black-modern.theme").new(palette, config):apply()
-	ensure_engine()
+  local palette = Palettes.get(name)
+  if not palette then
+    error(("black-modern: unknown colorscheme %q"):format(name))
+  end
+  require("black-modern.theme").new(palette, config):apply()
+  ensure_engine()
 end
 
 --- Updates effect options at runtime, e.g. `set_effects({ glow = false })`.
 ---@param patch table<string, any> Fields of |black-modern-config| `effects`.
 function M.set_effects(patch)
-	config = Config.normalize(vim.tbl_extend("force", config, {
-		effects = vim.tbl_extend("force", config.effects, patch),
-	}))
-	sync_engine()
+  config = Config.normalize(vim.tbl_extend("force", config, {
+    effects = vim.tbl_extend("force", config.effects, patch),
+  }))
+  sync_engine()
 end
 
 ---@return BlackModern.Profile? profile Active effect profile, nil when effects are off.
 function M.profile()
-	return engine and engine.profile
+  return engine and engine.profile
 end
 
 return M

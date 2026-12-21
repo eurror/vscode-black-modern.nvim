@@ -35,36 +35,36 @@
 local M = {}
 
 local MODULES = {
-	["vscode-black"] = "black-modern.palettes.vscode_black",
-	["christmas-night"] = "black-modern.palettes.christmas_night",
-	["rainy-noir"] = "black-modern.palettes.rainy_noir",
-	["neon-overdrive"] = "black-modern.palettes.neon_overdrive",
+  ["vscode-black"] = "black-modern.palettes.vscode_black",
+  ["christmas-night"] = "black-modern.palettes.christmas_night",
+  ["rainy-noir"] = "black-modern.palettes.rainy_noir",
+  ["neon-overdrive"] = "black-modern.palettes.neon_overdrive",
 }
 
 --- Colorscheme names provided by this plugin.
 ---@return string[]
 function M.names()
-	local names = vim.tbl_keys(MODULES)
-	table.sort(names)
-	return names
+  local names = vim.tbl_keys(MODULES)
+  table.sort(names)
+  return names
 end
 
 ---@param name? string
 ---@return BlackModern.Palette?
 function M.get(name)
-	local module = name and MODULES[name]
-	return module and require(module) or nil
+  local module = name and MODULES[name]
+  return module and require(module) or nil
 end
 
 --- Christmas Night preset ids, the default one first.
 ---@return string[]
 function M.preset_ids()
-	local effects = M.get("christmas-night").effects --[[@as BlackModern.PresetEffects]]
-	local ids = { effects.default }
-	for _, preset in ipairs(effects.presets) do
-		ids[#ids + 1] = preset.id
-	end
-	return ids
+  local effects = M.get("christmas-night").effects --[[@as BlackModern.PresetEffects]]
+  local ids = { effects.default }
+  for _, preset in ipairs(effects.presets) do
+    ids[#ids + 1] = preset.id
+  end
+  return ids
 end
 
 return M

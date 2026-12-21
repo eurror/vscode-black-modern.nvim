@@ -15,11 +15,15 @@
 }
 ```
 
-`:BlackModern enable|disable|toggle [effects|glow|gradient]` switches the effects and `:BlackModern preset {id}` selects the Christmas Night preset. `:checkhealth black-modern` checks the setup. Options, the Lua API, performance notes and limitations are documented in `:help black-modern` (`doc/black-modern.txt`).
+`:BlackModern enable|disable|toggle [effects|glow|gradient]` switches the effects and `:BlackModern preset {id}` selects
+the Christmas Night preset. `:checkhealth black-modern` checks the setup. Options, the Lua API, performance notes and
+limitations are documented in `:help black-modern` (`doc/black-modern.txt`).
 
-Effects are drawn by a single decoration provider with ephemeral extmarks for the rows being redrawn only, from a per-row cache that edits shift and reparses invalidate selectively, so large files and scrolling stay responsive.
+Effects are drawn by a single decoration provider with ephemeral extmarks for the rows being redrawn only, from a
+per-row cache that edits shift and reparses invalidate selectively, so large files and scrolling stay responsive.
 
-Tests run a child Neovim with an attached UI and check the rendered colors; the benchmark compares redraw times with effects on and off:
+Tests run a child Neovim with an attached UI and check the rendered colors; the benchmark compares redraw times with
+effects on and off:
 
 ```sh
 nvim --headless --clean -l tests/run.lua

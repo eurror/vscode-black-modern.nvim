@@ -1,6 +1,6 @@
 --- Collects tree-sitter capture spans that set a foreground color, row by row.
 local DEFAULT_PRIORITY = vim.hl and vim.hl.priorities.treesitter or 100
-local MAX_COL = 2 ^ 31
+local MAX_COL = 2^31
 
 local max, min = math.max, math.min
 
@@ -33,9 +33,9 @@ function Scanner:entry(lang)
     if ok and query then
       local colors = {}
       for id, name in ipairs(query.captures) do
-        -- `link = false` resolves links and the `@a.b.lang` -> `@a.b` -> `@a` fallback.
+      -- `link = false` resolves links and the `@a.b.lang` -> `@a.b` -> `@a` fallback.
         local info = name:sub(1, 1) ~= '_'
-          and vim.api.nvim_get_hl(0, { name = '@' .. name .. '.' .. lang, link = false })
+        and vim.api.nvim_get_hl(0, { name = '@' .. name .. '.' .. lang, link = false })
         colors[id] = info and info.fg or false
       end
       entry = { query = query, colors = colors }

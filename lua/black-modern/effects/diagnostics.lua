@@ -4,7 +4,7 @@ local Strategy = require('black-modern.effects.strategy')
 
 local api = vim.api
 local NS = api.nvim_create_namespace('black-modern.diagnostics')
-local MAX_COL = 2 ^ 31
+local MAX_COL = 2^31
 
 local max, min = math.max, math.min
 

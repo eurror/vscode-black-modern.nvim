@@ -21,67 +21,67 @@ local M = {}
 
 ---@type BlackModern.Config
 M.defaults = {
-	effects = {
-		enabled = true,
-		glow = true,
-		gradient = true,
-		all_schemes = false,
-		glow_radius = 6,
-		glow_opacity = 60,
-		hue_shift = 45,
-		preset = "christmas",
-		glow_intensity = 0.5,
-		cell_width = 9,
-		gradient_steps = 32,
-		max_columns = 1024,
-	},
-	on_highlights = nil,
+  effects = {
+    enabled = true,
+    glow = true,
+    gradient = true,
+    all_schemes = false,
+    glow_radius = 6,
+    glow_opacity = 60,
+    hue_shift = 45,
+    preset = "christmas",
+    glow_intensity = 0.5,
+    cell_width = 9,
+    gradient_steps = 32,
+    max_columns = 1024,
+  },
+  on_highlights = nil,
 }
 
 ---@type table<string, { [1]: number, [2]: number, integer: boolean? }>
 local RANGES = {
-	glow_radius = { 1, 24, integer = true },
-	glow_opacity = { 0, 100, integer = true },
-	hue_shift = { -180, 180, integer = true },
-	glow_intensity = { 0, 1 },
-	cell_width = { 1, 64 },
-	gradient_steps = { 2, 64, integer = true },
-	max_columns = { 1, math.huge, integer = true },
+  glow_radius = { 1, 24, integer = true },
+  glow_opacity = { 0, 100, integer = true },
+  hue_shift = { -180, 180, integer = true },
+  glow_intensity = { 0, 1 },
+  cell_width = { 1, 64 },
+  gradient_steps = { 2, 64, integer = true },
+  max_columns = { 1, math.huge, integer = true },
 }
 
 local function clamp(value, default, range)
-	if type(value) ~= "number" or value ~= value then
-		return default
-	end
-	value = math.min(math.max(value, range[1]), range[2])
-	return range.integer and math.floor(value + 0.5) or value
+  if type(value) ~= "number" or value ~= value then
+    return default
+  end
+  value = math.min(math.max(value, range[1]), range[2])
+  return range.integer and math.floor(value + 0.5) or value
 end
 
 --- Returns a normalized copy: unknown types fall back to defaults, numbers are clamped.
 ---@param config table
 ---@return BlackModern.Config
 function M.normalize(config)
-	local result = vim.deepcopy(config)
-	local effects, defaults = result.effects, M.defaults.effects
-	for key, default in pairs(defaults) do
-		local range = RANGES[key]
-		if range then
-			effects[key] = clamp(effects[key], default, range)
-		elseif type(effects[key]) ~= type(default) then
-			effects[key] = default
-		end
-	end
-	if result.on_highlights ~= nil and type(result.on_highlights) ~= "function" then
-		result.on_highlights = nil
-	end
-	return result
+  local result = vim.deepcopy(config)
+  local effects, defaults = result.effects, M.defaults.effects
+  for key, default in pairs(defaults) do
+    local range = RANGES[key]
+    if range then
+      effects[key] = clamp(effects[key], default, range)
+    elseif type(effects[key]) ~= type(default) then
+      effects[key] = default
+    end
+  end
+  if result.on_highlights ~= nil and type(result.on_highlights) ~= "function" then
+    result.on_highlights = nil
+  end
+  return result
 end
 
 --- Merges user options over the defaults.
 ---@param opts? table
 ---@return BlackModern.Config
 function M.new(opts)
-	return M.normalize(vim.tbl_deep_extend("force", M.defaults, opts or {}))
+  return M.normalize(vim.tbl_deep_extend("force", M.defaults, opts or {}))
 end
 
 return M
