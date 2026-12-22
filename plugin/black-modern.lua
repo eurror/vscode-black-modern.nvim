@@ -10,6 +10,7 @@ vim.api.nvim_create_user_command('BlackModern', function(cmd)
   end
 end, {
   nargs = '+',
+  bar = true,
   desc = 'VSCode Black Modern: toggle effects or pick a Christmas Night preset',
   complete = function(arg_lead, line)
     return require('black-modern.commands').complete(arg_lead, line)

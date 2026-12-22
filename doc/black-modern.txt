@@ -193,6 +193,9 @@ nothing.
 
 - Tree-sitter captures are collected in batches of up to 128 rows and the
   computed decorations are cached per row (at most 2048 rows per buffer).
+- After 10 ms without a redraw, the pages above and below each window are
+  computed in advance, so scrolling to them only draws cached rows. Text whose
+  injected languages are not parsed yet is computed again once it is shown.
 - Edits shift the cache (|nvim_buf_attach()| `on_bytes`); a reparse drops
   only the rows whose syntax changed.
 - Injected trees outside the drawn rows are skipped using the regions stored

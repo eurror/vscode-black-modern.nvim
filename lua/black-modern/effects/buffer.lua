@@ -117,6 +117,7 @@ function BufferState:dispose()
     self.unregister = nil
   end
   self.diagnostics:dispose()
+  self.renderer = nil
 end
 
 --- Starts a window redraw.
@@ -139,12 +140,13 @@ function BufferState:store(row, decorations)
   self.cached = self.cached + 1
 end
 
---- Lines from `row` up to the window bottom, the next cached row or a long line.
+--- Lines from `row` up to `limit`, the next cached row or a long line.
 ---@private
 ---@param row integer
+---@param limit integer Exclusive.
 ---@return string[]
-function BufferState:pending_lines(row)
-  local stop = math.min(row + CHUNK_ROWS, math.max(self.botrow, row) + 1)
+function BufferState:pending_lines(row, limit)
+  local stop = math.min(row + CHUNK_ROWS, limit)
   for r = row + 1, stop - 1 do
     if self.rows[r] then
       stop = r
@@ -162,11 +164,12 @@ end
 
 ---@private
 ---@param row integer
-function BufferState:fill(row)
+---@param limit integer Exclusive.
+function BufferState:fill(row, limit)
   if self.cached >= MAX_CACHED_ROWS then
     self:invalidate()
   end
-  local lines = self:pending_lines(row)
+  local lines = self:pending_lines(row, limit)
   if #lines == 0 then
     return self:store(row, {})
   end
@@ -180,9 +183,31 @@ end
 ---@return number[] decorations Flat `start_col, end_col, hl_id, priority`.
 function BufferState:decorations(row)
   if not self.rows[row] then
-    self:fill(row)
+    self:fill(row, math.max(self.botrow, row) + 1)
   end
   return self.rows[row]
+end
+
+---@private
+---@param first integer
+---@param limit integer Exclusive.
+function BufferState:fill_missing(first, limit)
+  for row = first, limit - 1 do
+    if not self.rows[row] then
+      self:fill(row, limit)
+    end
+  end
+end
+
+---@param toprow integer
+---@param botrow integer
+function BufferState:prefetch(toprow, botrow)
+  if not self.renderer or not vim.api.nvim_buf_is_loaded(self.buf) or not self.parser:is_valid(true) then
+    return
+  end
+  local page = math.min(botrow - toprow + 1, CHUNK_ROWS)
+  self:fill_missing(botrow + 1, math.min(botrow + 1 + page, vim.api.nvim_buf_line_count(self.buf)))
+  self:fill_missing(math.max(toprow - page, 0), toprow)
 end
 
 return BufferState

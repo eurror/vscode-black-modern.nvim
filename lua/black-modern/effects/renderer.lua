@@ -1,4 +1,3 @@
---- Computes row decorations for the current colorscheme and effect options.
 local Painter = require('black-modern.effects.painter')
 local Scanner = require('black-modern.effects.scanner')
 local Stylesheet = require('black-modern.effects.stylesheet')

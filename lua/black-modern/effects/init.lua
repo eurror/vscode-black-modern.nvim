@@ -1,6 +1,7 @@
 --- Glow and gradient renderer. A single decoration provider draws ephemeral extmarks for
 --- the rows Neovim is redrawing, so cost scales with the screen, not with the file.
 local BufferState = require('black-modern.effects.buffer')
+local Prefetcher = require('black-modern.effects.prefetcher')
 local Renderer = require('black-modern.effects.renderer')
 -- Loading the highlighter registers its provider first, so syntax trees are parsed
 -- for a window before this provider reads them.
@@ -12,6 +13,7 @@ local api = vim.api
 ---@field private effects BlackModern.EffectsConfig
 ---@field private ns integer
 ---@field private states table<integer, BlackModern.BufferState>
+---@field private prefetcher BlackModern.Prefetcher
 ---@field private mark vim.api.keyset.set_extmark Reused extmark options.
 ---@field private stale boolean Whether the renderer must be created again.
 ---@field private renderer? BlackModern.Renderer nil while effects are off.
@@ -25,6 +27,7 @@ function Engine.new(effects)
     effects = effects,
     ns = api.nvim_create_namespace('black-modern.effects'),
     states = {},
+    prefetcher = Prefetcher.new(),
     stale = true,
     mark = { ephemeral = true, strict = false, end_row = 0, end_col = 0, hl_group = 0, priority = 0 },
   }, Engine)
@@ -62,8 +65,8 @@ end
 ---@private
 function Engine:register_provider()
   local provider = {
-    on_win = function(_, _, buf, _, botrow)
-      return self:on_win(buf, botrow)
+    on_win = function(_, win, buf, toprow, botrow)
+      return self:on_win(win, buf, toprow, botrow)
     end,
   }
   if vim.fn.has('nvim-0.12') == 1 then
@@ -122,10 +125,12 @@ function Engine:state(buf, parser)
 end
 
 ---@private
+---@param win integer
 ---@param buf integer
+---@param toprow integer
 ---@param botrow integer
 ---@return boolean
-function Engine:on_win(buf, botrow)
+function Engine:on_win(win, buf, toprow, botrow)
   if self.stale then
     self:refresh()
   end
@@ -133,7 +138,9 @@ function Engine:on_win(buf, botrow)
   if not highlighter then
     return false
   end
-  self:state(buf, highlighter.tree):begin(self.renderer, botrow)
+  local state = self:state(buf, highlighter.tree)
+  state:begin(self.renderer, botrow)
+  self.prefetcher:request(win, state, toprow, botrow)
   return true
 end
 

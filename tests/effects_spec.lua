@@ -173,6 +173,16 @@ return {
     end,
   },
   {
+    ':BlackModern can be chained with |',
+    function()
+      with(CODE, 'rainy-noir', nil, function(screen)
+        F.run(screen, 'BlackModern disable glow | BlackModern disable gradient')
+        F.eq(RAINY_BG, F.bg(screen, 0, 0, RAINY_BG), 'the first command turns glow off')
+        F.eq(0xE6E8EA, F.fg(screen, 0, 4), 'the second command turns gradient off')
+      end)
+    end,
+  },
+  {
     'edits re-render changed rows',
     function()
       with(CODE, 'rainy-noir', nil, function(screen)
@@ -316,6 +326,70 @@ return {
         F.eq(RAINY_BG, F.bg(screen, 5, 0, RAINY_BG), 'variable has no glow')
         F.eq(0xE0C08A, F.fg(screen, 5, 4), 'new call gets the function gradient')
       end, 'markdown')
+    end,
+  },
+  {
+    'neighbouring pages are rendered while idle',
+    function()
+      local lines = {}
+      for i = 1, 400 do
+        lines[i] = ('local value%d = %d'):format(i, i)
+      end
+      with(lines, 'rainy-noir', nil, function(screen)
+        screen:lua([[
+          local Scanner = require('black-modern.effects.scanner')
+          local collect = Scanner.collect
+          _G.scans = 0
+          function Scanner.collect(...)
+            _G.scans = _G.scans + 1
+            return collect(...)
+          end
+          vim.cmd('normal! 200Gzt')
+          vim.cmd('redraw')
+          vim.wait(60)
+          _G.scans = 0
+        ]])
+        F.run(screen, 'exe "normal! \\<C-f>"')
+        F.eq(0, screen:lua('return _G.scans'), 'scans for the next page')
+        assert(F.bg(screen, 0, 0, RAINY_BG) ~= RAINY_BG, 'keyword on the next page glows')
+        F.run(screen, 'normal! 200Gzt')
+        F.run(screen, 'exe "normal! \\<C-b>"')
+        F.eq(0, screen:lua('return _G.scans'), 'scans for the previous page')
+      end)
+    end,
+  },
+  {
+    'injections parsed after prefetching get effects',
+    function()
+      local markdown = {}
+      for _ = 1, 40 do
+        vim.list_extend(markdown, { '# Title', '', '```lua', 'local x = 1', '```', '' })
+      end
+      local screen = F.open({ '' }, 'rainy-noir', EFFECTS_ON, 'markdown')
+      screen:lua("vim.api.nvim_buf_set_lines(0, 0, -1, false, ...); vim.cmd('redraw!'); vim.wait(60)", markdown)
+      F.run(screen, 'normal! 19Gzt')
+      F.eq('local x = 1', vim.trim(screen:line(3)), 'code row')
+      F.eq(0xE6E8EA, F.fg(screen, 3, 0), 'injected keyword starts the gradient')
+      assert(F.bg(screen, 3, 0, RAINY_BG) ~= RAINY_BG, 'injected keyword glows')
+      screen:close()
+    end,
+  },
+  {
+    'closing a buffer or disabling effects cancels prefetching',
+    function()
+      with(CODE, 'rainy-noir', nil, function(screen)
+        local message = screen:lua([[
+          vim.v.errmsg = ''
+          vim.cmd('redraw!')
+          vim.cmd('BlackModern disable')
+          vim.wait(60)
+          vim.cmd('BlackModern enable')
+          vim.cmd('redraw! | noautocmd bwipeout!')
+          vim.wait(60)
+          return vim.v.errmsg
+        ]])
+        F.eq('', message, 'errors')
+      end)
     end,
   },
 }

@@ -43,15 +43,10 @@ return {
   },
   effects = {
     styles = {
-      -- Candy Cane
       keyword = { preset = 'candy-cane', stops = { '#f25563', '#ffe5e9' }, glow = 0x66 },
-      -- Golden Star
       func = { preset = 'golden-star', stops = { '#ffe38a', '#ff9f1c' }, glow = 0x80 },
-      -- Pine
       string = { preset = 'pine', stops = { '#52b788', '#b7e4c7' } },
-      -- Frost
       type = { preset = 'frost', stops = { '#8ecae6', '#e0f4ff' }, glow = 0x59 },
-      -- Aurora
       constant = { preset = 'aurora', stops = { '#8ecae6', '#cdb4db' }, glow = 0x4D },
       number = { glow = 0x4D },
     },

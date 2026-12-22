@@ -26,7 +26,6 @@ local function push(out, start_col, end_col, hl, priority)
   out[n + 1], out[n + 2], out[n + 3], out[n + 4] = start_col, end_col, hl, priority
 end
 
---- Byte positions of the characters in `line[s, e)`, plus `e` itself.
 ---@param line string
 ---@param s integer
 ---@param e integer

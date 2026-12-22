@@ -22,7 +22,6 @@
 
 local M = {}
 
---- Preset id that enables every gradient at once.
 M.ALL_PRESETS = 'christmas'
 
 local MODULES = {
@@ -47,7 +46,6 @@ function M.get(name)
   return module and require(module) or nil
 end
 
---- Values of `effects.preset`.
 ---@return string[]
 function M.preset_ids()
   local ids = { M.ALL_PRESETS }
