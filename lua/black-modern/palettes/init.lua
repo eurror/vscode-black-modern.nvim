@@ -8,37 +8,28 @@
 ---@field diag table<string, string>
 ---@field git table<string, string>
 ---@field styles? table<string, vim.api.keyset.highlight> Font styles per syntax role.
----@field effects? BlackModern.SemanticEffects|BlackModern.PresetEffects
+---@field effects? BlackModern.ThemeEffects Derived from the syntax colors when omitted.
+
+---@class BlackModern.ThemeEffects
+---@field styles table<string, BlackModern.EffectStyle> Style per syntax or diagnostic role.
+---@field error? BlackModern.EffectStyle Style of text with an error; warnings then suppress effects.
 
 ---@class BlackModern.EffectStyle
----@field color? string Syntax/diag role whose color selects this style; omitted for diagnostics-only styles.
 ---@field stops? string[] Gradient stops.
----@field glow? { [1]: string, [2]: integer } Glow color and alpha (0..255).
----@field radius? integer Glow radius in pixels.
-
----@class BlackModern.SemanticEffects
----@field kind 'semantic'
----@field styles table<string, BlackModern.EffectStyle> `error` applies to error diagnostics.
-
----@class BlackModern.Preset
----@field id string
----@field name string
----@field role string Syntax role the preset recolors.
----@field stops string[]
-
----@class BlackModern.PresetEffects
----@field kind 'preset'
----@field default string Preset id that enables every preset at once.
----@field presets BlackModern.Preset[]
----@field glow table<string, integer> Glow alpha per syntax role; the glow color is the role color.
+---@field glow? integer Glow alpha (0..255); the glow takes the role color.
+---@field radius? integer Glow radius in pixels, `effects.glow_radius` by default.
+---@field preset? string Id that selects this gradient alone.
 
 local M = {}
 
+--- Preset id that enables every gradient at once.
+M.ALL_PRESETS = 'christmas'
+
 local MODULES = {
-  ["vscode-black"] = "black-modern.palettes.vscode_black",
-  ["christmas-night"] = "black-modern.palettes.christmas_night",
-  ["rainy-noir"] = "black-modern.palettes.rainy_noir",
-  ["neon-overdrive"] = "black-modern.palettes.neon_overdrive",
+  ['vscode-black'] = 'black-modern.palettes.vscode_black',
+  ['christmas-night'] = 'black-modern.palettes.christmas_night',
+  ['rainy-noir'] = 'black-modern.palettes.rainy_noir',
+  ['neon-overdrive'] = 'black-modern.palettes.neon_overdrive',
 }
 
 --- Colorscheme names provided by this plugin.
@@ -54,6 +45,17 @@ end
 function M.get(name)
   local module = name and MODULES[name]
   return module and require(module) or nil
+end
+
+--- Values of `effects.preset`.
+---@return string[]
+function M.preset_ids()
+  local ids = { M.ALL_PRESETS }
+  for _, style in pairs(M.get('christmas-night').effects.styles) do
+    ids[#ids + 1] = style.preset
+  end
+  table.sort(ids)
+  return ids
 end
 
 return M

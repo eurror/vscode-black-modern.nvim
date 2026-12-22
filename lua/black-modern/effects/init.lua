@@ -1,7 +1,6 @@
 --- Glow and gradient renderer. A single decoration provider draws ephemeral extmarks for
 --- the rows Neovim is redrawing, so cost scales with the screen, not with the file.
 local BufferState = require('black-modern.effects.buffer')
-local Profile = require('black-modern.effects.profile')
 local Renderer = require('black-modern.effects.renderer')
 -- Loading the highlighter registers its provider first, so syntax trees are parsed
 -- for a window before this provider reads them.
@@ -14,9 +13,8 @@ local api = vim.api
 ---@field private ns integer
 ---@field private states table<integer, BlackModern.BufferState>
 ---@field private mark vim.api.keyset.set_extmark Reused extmark options.
----@field private stale boolean
----@field private active_profile? BlackModern.Profile
----@field private renderer? BlackModern.Renderer
+---@field private stale boolean Whether the renderer must be created again.
+---@field private renderer? BlackModern.Renderer nil while effects are off.
 local Engine = {}
 Engine.__index = Engine
 
@@ -41,7 +39,7 @@ function Engine:register_autocmds()
   api.nvim_create_autocmd('ColorScheme', {
     group = group,
     callback = function()
-      self:refresh()
+      self.stale = true
     end,
   })
   api.nvim_create_autocmd('DiagnosticChanged', {
@@ -90,36 +88,23 @@ function Engine:drop(buf)
   end
 end
 
---- Schedules the profile to be resolved again when it is next needed.
-function Engine:refresh()
+---@param effects BlackModern.EffectsConfig
+function Engine:configure(effects)
+  self.effects = effects
   self.stale = true
 end
 
 ---@private
-function Engine:resolve()
-  if not self.stale then
+function Engine:refresh()
+  self.stale = false
+  if self.effects.glow or self.effects.gradient then
+    self.renderer = Renderer.new(self.effects)
     return
   end
-  self.stale = false
-  self.active_profile = Profile.resolve(vim.g.colors_name, self.effects)
-  self.renderer = self.active_profile and Renderer.new(self.active_profile)
-  if not self.renderer then
-    for buf in pairs(self.states) do
-      self:drop(buf)
-    end
+  self.renderer = nil
+  for buf in pairs(self.states) do
+    self:drop(buf)
   end
-end
-
----@return BlackModern.Profile?
-function Engine:profile()
-  self:resolve()
-  return self.active_profile
-end
-
----@param effects BlackModern.EffectsConfig
-function Engine:configure(effects)
-  self.effects = effects
-  self:refresh()
 end
 
 ---@private
@@ -141,12 +126,11 @@ end
 ---@param botrow integer
 ---@return boolean
 function Engine:on_win(buf, botrow)
-  local highlighter = TSHighlighter.active[buf]
-  if not highlighter then
-    return false
+  if self.stale then
+    self:refresh()
   end
-  self:resolve()
-  if not self.renderer then
+  local highlighter = self.renderer and TSHighlighter.active[buf]
+  if not highlighter then
     return false
   end
   self:state(buf, highlighter.tree):begin(self.renderer, botrow)

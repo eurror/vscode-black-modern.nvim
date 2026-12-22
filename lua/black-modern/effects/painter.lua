@@ -8,12 +8,6 @@ local byte, floor = string.byte, math.floor
 local GRADIENT_PRIORITY = 130
 --- Glow only sets a background; halo cells further away get lower priorities.
 local GLOW_PRIORITY = 120
---- Column color marker for text without a syntax color.
-local NORMAL = -1
-
---- Shared result for rows without decorations; never mutated.
----@type number[]
-local EMPTY = {}
 
 ---@param b integer
 local function is_space(b)
@@ -32,23 +26,49 @@ local function push(out, start_col, end_col, hl, priority)
   out[n + 1], out[n + 2], out[n + 3], out[n + 4] = start_col, end_col, hl, priority
 end
 
+--- Byte positions of the characters in `line[s, e)`, plus `e` itself.
+---@param line string
+---@param s integer
+---@param e integer
+---@return integer[]? starts nil when every character is a single byte.
+local function char_starts(line, s, e)
+  local wide = s
+  while wide < e and byte(line, wide) < 0x80 do
+    wide = wide + 1
+  end
+  if wide == e then
+    return nil
+  end
+  local starts = { s }
+  for i = s + 1, e - 1 do
+    local b = byte(line, i)
+    if b < 0x80 or b >= 0xC0 then
+      starts[#starts + 1] = i
+    end
+  end
+  starts[#starts + 1] = e
+  return starts
+end
+
 ---@class BlackModern.Painter
----@field private strategy BlackModern.Strategy
----@field private normal integer
----@field private steps integer
+---@field private stylesheet BlackModern.Stylesheet
+---@field private normal integer Color of text without a syntax color.
+---@field private steps integer Gradient levels per style.
 ---@field private rgb integer[] Scratch: color per byte.
 ---@field private tok integer[] Scratch: id of the span that colored each byte.
 ---@field private diag integer[] Scratch: diagnostic kind per byte.
 local Painter = {}
 Painter.__index = Painter
 
----@param profile BlackModern.Profile
+---@param stylesheet BlackModern.Stylesheet
+---@param normal integer
+---@param steps integer
 ---@return BlackModern.Painter
-function Painter.new(profile)
+function Painter.new(stylesheet, normal, steps)
   return setmetatable({
-    strategy = profile.strategy,
-    normal = profile.normal_fg,
-    steps = profile.steps,
+    stylesheet = stylesheet,
+    normal = normal,
+    steps = steps,
     rgb = {},
     tok = {},
     diag = {},
@@ -101,44 +121,21 @@ end
 --- the color at i / L, as IntelliJ samples each glyph at its left edge. Every character is
 --- covered, so the gradient also hides LSP semantic token colors below it.
 ---@private
+---@param hl integer[] Highlight id per gradient level.
 function Painter:gradient(out, line, s, e, hl)
-  local ascii, chars = true, e - s
-  for i = s, e - 1 do
-    if byte(line, i) >= 0x80 then
-      ascii = false
-      break
-    end
-  end
-  if not ascii then
-    chars = 0
-    for i = s, e - 1 do
-      local b = byte(line, i)
-      if b < 0x80 or b >= 0xC0 then
-        chars = chars + 1
-      end
-    end
-  end
+  local starts = char_starts(line, s, e)
+  local chars = starts and #starts - 1 or e - s
   local scale = (self.steps - 1) / chars
-  local index, pos, run_start, run_hl = 0, s, s, nil
-  while pos < e do
-    local next_pos = pos + 1
-    if not ascii then
-      while next_pos < e and byte(line, next_pos) >= 0x80 and byte(line, next_pos) < 0xC0 do
-        next_pos = next_pos + 1
-      end
+  local run_start, run_hl = s, hl[1]
+  for i = 1, chars - 1 do
+    local id = hl[floor(i * scale + 0.5) + 1]
+    if id ~= run_hl then
+      local pos = starts and starts[i + 1] or s + i
+      push(out, run_start - 1, pos - 1, run_hl, GRADIENT_PRIORITY)
+      run_start, run_hl = pos, id
     end
-    local level_hl = hl[floor(index * scale + 0.5) + 1]
-    if level_hl ~= run_hl then
-      if run_hl then
-        push(out, run_start - 1, pos - 1, run_hl, GRADIENT_PRIORITY)
-      end
-      run_start, run_hl = pos, level_hl
-    end
-    index, pos = index + 1, next_pos
   end
-  if run_hl then
-    push(out, run_start - 1, e - 1, run_hl, GRADIENT_PRIORITY)
-  end
+  push(out, run_start - 1, e - 1, run_hl, GRADIENT_PRIORITY)
 end
 
 --- Glow behind `line[s, e)` plus a halo that stops at tabs and multi-byte characters.
@@ -166,19 +163,16 @@ end
 ---@return number[]
 function Painter:paint(line, spans, diags)
   local n = #line
-  if n == 0 then
-    return EMPTY
-  end
-  local rgb, tok, diag = self.rgb, self.tok, self.diag
+  local rgb, tok, diag, normal = self.rgb, self.tok, self.diag, self.normal
   for col = 1, n do
-    rgb[col], tok[col], diag[col] = NORMAL, 0, NONE
+    rgb[col], tok[col], diag[col] = normal, 0, NONE
   end
   self:fill_spans(spans, n)
   if diags then
     self:fill_diagnostics(diags, n)
   end
 
-  local out, strategy, col = {}, self.strategy, 1
+  local out, stylesheet, col = {}, self.stylesheet, 1
   while col <= n do
     if is_space(byte(line, col)) then
       col = col + 1
@@ -188,8 +182,7 @@ function Painter:paint(line, spans, diags)
       while e <= n and tok[e] == t and diag[e] == d and not is_space(byte(line, e)) do
         e = e + 1
       end
-      local color = rgb[col] == NORMAL and self.normal or rgb[col]
-      local style = strategy:style_for(color, d --[[@as BlackModern.Kind]])
+      local style = stylesheet:get(rgb[col], d --[[@as BlackModern.Kind]])
       if style then
         if style.gradient_hl then
           self:gradient(out, line, col, e, style.gradient_hl)
@@ -201,7 +194,7 @@ function Painter:paint(line, spans, diags)
       col = e
     end
   end
-  return #out > 0 and out or EMPTY
+  return out
 end
 
 return Painter

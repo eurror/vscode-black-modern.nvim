@@ -29,7 +29,7 @@ return {
       assert(effects.glow_opacity == 60)
       assert(effects.hue_shift == -180)
       assert(effects.gradient_steps == 2)
-      assert(effects.glow == true)
+      assert(effects.glow == false)
     end,
   },
   {

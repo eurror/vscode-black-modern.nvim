@@ -1,5 +1,7 @@
+--- Computes row decorations for the current colorscheme and effect options.
 local Painter = require('black-modern.effects.painter')
 local Scanner = require('black-modern.effects.scanner')
+local Stylesheet = require('black-modern.effects.stylesheet')
 
 ---@class BlackModern.Renderer
 ---@field max_columns integer
@@ -9,14 +11,16 @@ local Scanner = require('black-modern.effects.scanner')
 local Renderer = {}
 Renderer.__index = Renderer
 
----@param profile BlackModern.Profile
+---@param effects BlackModern.EffectsConfig
 ---@return BlackModern.Renderer
-function Renderer.new(profile)
+function Renderer.new(effects)
+  local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
+  local stylesheet = Stylesheet.new(vim.g.colors_name, normal.bg or 0, effects)
   return setmetatable({
-    max_columns = profile.max_columns,
-    uses_diagnostics = profile.strategy.diagnostics,
+    max_columns = effects.max_columns,
+    uses_diagnostics = stylesheet.uses_diagnostics,
     scanner = Scanner.new(),
-    painter = Painter.new(profile),
+    painter = Painter.new(stylesheet, normal.fg or 0xFFFFFF, effects.gradient_steps),
   }, Renderer)
 end
 

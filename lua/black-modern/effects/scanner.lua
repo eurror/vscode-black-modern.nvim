@@ -32,29 +32,33 @@ local function capture_color(name, lang)
   return vim.api.nvim_get_hl(0, { name = '@' .. name .. '.' .. lang, link = false }).fg or false
 end
 
+---@param lang string
+---@return BlackModern.ScannerEntry|false entry false when the language has no highlights query.
+local function create_entry(lang)
+  local ok, query = pcall(vim.treesitter.query.get, lang, 'highlights')
+  if not ok or not query then
+    return false
+  end
+  local colors = setmetatable({}, {
+    __index = function(colors, id)
+      local color = capture_color(query.captures[id], lang)
+      colors[id] = color
+      return color
+    end,
+  })
+  return { query = query, colors = colors }
+end
+
 ---@private
 ---@param lang string
----@return BlackModern.ScannerEntry?
+---@return BlackModern.ScannerEntry|false
 function Scanner:entry(lang)
   local entry = self.entries[lang]
   if entry == nil then
-    local ok, query = pcall(vim.treesitter.query.get, lang, 'highlights')
-    entry = ok
-        and query
-        and {
-          query = query,
-          colors = setmetatable({}, {
-            __index = function(colors, id)
-              local color = capture_color(query.captures[id], lang)
-              colors[id] = color
-              return color
-            end,
-          }),
-        }
-      or false
+    entry = create_entry(lang)
     self.entries[lang] = entry
   end
-  return entry or nil
+  return entry
 end
 
 --- Appends `[sr:sc, er:ec)` split by row, restricted to rows [srow, erow).

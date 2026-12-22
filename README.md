@@ -9,13 +9,14 @@
   lazy = false,
   priority = 1000,
   config = function()
-    require('black-modern').setup({ effects = { glow_radius = 12 } }) -- optional
+    require('black-modern').setup({ effects = { glow = true, gradient = true } }) -- optional, both are off by default
     vim.cmd.colorscheme('rainy-noir')
   end,
 }
 ```
 
-`:BlackModern enable|disable|toggle [effects|glow|gradient]` switches the effects and `:BlackModern preset {id}` selects
+Glow and gradient work in every colorscheme, including those of other plugins.
+`:BlackModern enable|disable|toggle [effects|glow|gradient]` switches them at runtime and `:BlackModern preset {id}` selects
 the Christmas Night preset. `:checkhealth black-modern` checks the setup. Options, the Lua API, performance notes and
 limitations are documented in `:help black-modern` (`doc/black-modern.txt`).
 

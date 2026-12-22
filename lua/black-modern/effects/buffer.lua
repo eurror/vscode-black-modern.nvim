@@ -8,9 +8,6 @@ local CHUNK_ROWS = 128
 --- Cache size that triggers a reset, bounding memory while scrolling through huge files.
 local MAX_CACHED_ROWS = 2048
 
----@type number[]
-local EMPTY = {}
-
 ---@class BlackModern.BufferState
 ---@field parser vim.treesitter.LanguageTree
 ---@field private buf integer
@@ -106,7 +103,7 @@ function BufferState:edited(start_row, old_rows, new_rows)
 end
 
 --- Marks are recreated right away, like Neovim's underlines, so edits made before the
---- next redraw move them too. They stay current while the profile ignores diagnostics,
+--- next redraw move them too. They stay current while the theme ignores diagnostics,
 --- ready for switching back to one that styles them.
 function BufferState:diagnostics_changed()
   for _, range in ipairs(self.diagnostics:sync()) do
@@ -171,7 +168,7 @@ function BufferState:fill(row)
   end
   local lines = self:pending_lines(row)
   if #lines == 0 then
-    return self:store(row, EMPTY)
+    return self:store(row, {})
   end
   local rendered = self.renderer:render(self.buf, row, lines, self.parser, self.diagnostics)
   for i, decorations in ipairs(rendered) do

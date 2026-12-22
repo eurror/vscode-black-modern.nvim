@@ -9,16 +9,20 @@ local config = Config.new()
 ---@type BlackModern.Engine?
 local engine
 
---- The engine is created on first need, so disabled effects cost nothing.
+--- The engine is loaded on first need, so disabled effects cost nothing.
 local function sync_engine()
+  local effects = config.effects
   if engine then
-    engine:configure(config.effects)
-  elseif config.effects.enabled then
-    engine = require('black-modern.effects').new(config.effects)
+    engine:configure(effects)
+  elseif effects.glow or effects.gradient then
+    engine = require('black-modern.effects').new(effects)
   end
 end
 
-local function redraw()
+---@param new_config BlackModern.Config
+local function apply(new_config)
+  config = new_config
+  sync_engine()
   if engine and vim.v.vim_did_enter == 1 then
     vim.api.nvim__redraw({ valid = false, flush = true })
   end
@@ -27,9 +31,7 @@ end
 --- Configures themes and effects. Optional: themes load with defaults without it.
 ---@param opts? table See |black-modern-config|.
 function M.setup(opts)
-  config = Config.new(opts)
-  sync_engine()
-  redraw()
+  apply(Config.new(opts))
 end
 
 ---@return BlackModern.Config
@@ -48,19 +50,13 @@ function M.load(name)
   sync_engine()
 end
 
---- Updates effect options at runtime, e.g. `set_effects({ glow = false })`.
+--- Updates effect options at runtime, e.g. `set_effects({ glow = true })`.
 ---@param patch table<string, any> Fields of |black-modern-config| `effects`.
 function M.set_effects(patch)
-  config = Config.normalize(vim.tbl_extend('force', config, {
+  apply(Config.new({
     effects = vim.tbl_extend('force', config.effects, patch),
+    on_highlights = config.on_highlights,
   }))
-  sync_engine()
-  redraw()
-end
-
----@return BlackModern.Profile? profile Active effect profile, nil when effects are off.
-function M.profile()
-  return engine and engine:profile()
 end
 
 return M

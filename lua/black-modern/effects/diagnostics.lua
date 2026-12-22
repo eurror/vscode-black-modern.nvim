@@ -14,6 +14,14 @@ local max, min = math.max, math.min
 local DiagnosticIndex = {}
 DiagnosticIndex.__index = DiagnosticIndex
 
+---@param mark vim.api.keyset.get_extmark_item
+---@return integer srow, integer scol, integer erow, integer ecol
+local function mark_range(mark)
+  local row, col = mark[2], mark[3]
+  local details = mark[4] --[[@as vim.api.keyset.extmark_details]]
+  return row, col, details.end_row or row, details.end_col or col
+end
+
 ---@param buf integer
 ---@return BlackModern.DiagnosticIndex
 function DiagnosticIndex.new(buf)
@@ -61,8 +69,7 @@ function DiagnosticIndex:ranges()
     return {}
   end
   return vim.tbl_map(function(mark)
-    local details = mark[4]
-    return { mark[2], mark[3], details.end_row or mark[2], details.end_col or mark[3] }
+    return { mark_range(mark) }
   end, self:marks({ 0, 0 }, { -1, -1 }))
 end
 
@@ -76,9 +83,8 @@ function DiagnosticIndex:rows(srow, erow)
     return index
   end
   for _, mark in ipairs(self:marks({ srow, 0 }, { erow - 1, -1 })) do
-    local kind, sr, sc = kinds[mark[1]], mark[2], mark[3]
-    local details = mark[4] --[[@as vim.api.keyset.extmark_details]]
-    local er, ec = details.end_row or sr, details.end_col or sc
+    local kind = kinds[mark[1]]
+    local sr, sc, er, ec = mark_range(mark)
     for row = max(sr, srow), min(er, erow - 1) do
       local s, e = Ranges.columns(row, sr, sc, er, ec)
       if kind and e > s then

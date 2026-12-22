@@ -22,9 +22,9 @@ end
 ---@param hex string `#rrggbb`
 ---@return integer
 function M.parse(hex)
-  local value = type(hex) == "string" and hex:match("^#(%x%x%x%x%x%x)$")
+  local value = type(hex) == 'string' and hex:match('^#(%x%x%x%x%x%x)$')
   if not value then
-    error(("black-modern: invalid color %q, expected #rrggbb"):format(tostring(hex)), 2)
+    error(('black-modern: invalid color %q, expected #rrggbb'):format(tostring(hex)), 2)
   end
   return tonumber(value, 16)
 end
@@ -32,10 +32,11 @@ end
 ---@param rgb integer
 ---@return string
 function M.hex(rgb)
-  return ("#%06x"):format(rgb)
+  return ('#%06x'):format(rgb)
 end
 
---- Linear per-channel interpolation from `a` (t = 0) to `b` (t = 1).
+--- Linear per-channel interpolation from `a` (t = 0) to `b` (t = 1), i.e. `b` with
+--- opacity `t` over an opaque `a`.
 ---@param a integer
 ---@param b integer
 ---@param t number
@@ -56,15 +57,6 @@ function M.sample(stops, t)
   local from = min(floor(position), last)
   local to = min(from + 1, last)
   return M.mix(stops[from + 1], stops[to + 1], position - from)
-end
-
---- Composites `fg` with opacity `alpha` (0..1) over an opaque `bg`.
----@param fg integer
----@param bg integer
----@param alpha number
----@return integer
-function M.blend(fg, bg, alpha)
-  return M.mix(bg, fg, alpha)
 end
 
 ---@param rgb integer
@@ -93,20 +85,17 @@ local function to_hsb(rgb)
   return hue, saturation, cmax / 255
 end
 
+---@param hue number In turns; whole turns are ignored.
+---@param saturation number
+---@param brightness number
+---@return integer
 local function from_hsb(hue, saturation, brightness)
-  local function byte(v)
-    return floor(v * 255 + 0.5)
-  end
-  if saturation == 0 then
-    local v = byte(brightness)
-    return join(v, v, v)
-  end
   local h = (hue - floor(hue)) * 6
-  local f = h - floor(h)
+  local sector = floor(h)
+  local f = h - sector
   local p = brightness * (1 - saturation)
   local q = brightness * (1 - saturation * f)
   local t = brightness * (1 - saturation * (1 - f))
-  local sector = floor(h)
   local r, g, b
   if sector == 0 then
     r, g, b = brightness, t, p
@@ -121,7 +110,7 @@ local function from_hsb(hue, saturation, brightness)
   else
     r, g, b = brightness, p, q
   end
-  return join(byte(r), byte(g), byte(b))
+  return join(round(r * 255), round(g * 255), round(b * 255))
 end
 
 --- Rotates the hue by `degrees`; nearly gray colors are returned unchanged.
@@ -133,8 +122,7 @@ function M.shift_hue(rgb, degrees)
   if saturation < MIN_SATURATION then
     return rgb
   end
-  hue = hue + degrees / 360
-  return from_hsb(hue - floor(hue), saturation, brightness)
+  return from_hsb(hue + degrees / 360, saturation, brightness)
 end
 
 return M

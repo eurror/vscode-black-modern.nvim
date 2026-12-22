@@ -98,7 +98,7 @@ for _, enabled in ipairs({ false, true }) do
     [[
   local lines, colorscheme, enabled, lang = ...
   vim.o.termguicolors = true
-  require('black-modern').setup({ effects = { enabled = enabled } })
+  require('black-modern').setup({ effects = { glow = enabled, gradient = enabled } })
   vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
   vim.treesitter.start(0, lang)
   vim.treesitter.get_parser(0):parse(true)

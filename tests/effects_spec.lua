@@ -7,9 +7,12 @@ local CODE = {
 }
 local RAINY_BG, NEON_BG, BLACK_BG, CHRISTMAS_BG = 0x0F1113, 0x0D0B1A, 0x000000, 0x0E1A15
 
---- Runs `fn(screen)` against a fresh child Neovim and always closes it.
+local EFFECTS_ON = { effects = { glow = true, gradient = true } }
+
+--- Runs `fn(screen)` against a fresh child Neovim and always closes it. Effects are on
+--- unless `opts` say otherwise.
 local function with(lines, colorscheme, opts, fn, lang)
-  local screen = F.open(lines, colorscheme, opts, lang)
+  local screen = F.open(lines, colorscheme, vim.tbl_deep_extend('force', EFFECTS_ON, opts or {}), lang)
   local ok, err = xpcall(fn, debug.traceback, screen)
   screen:close()
   if not ok then
@@ -93,15 +96,46 @@ return {
     end,
   },
   {
-    'VSCode Black has no effects unless all_schemes is set',
+    'effects are off by default and their engine is not loaded',
+    function()
+      local keywords = {
+        ['vscode-black'] = 0x47A2ED,
+        ['christmas-night'] = 0xF25563,
+        ['rainy-noir'] = 0xE6E8EA,
+        ['neon-overdrive'] = 0xFF2E97,
+      }
+      for colorscheme, keyword in pairs(keywords) do
+        with(CODE, colorscheme, { effects = { glow = false, gradient = false } }, function(screen)
+          for col = 0, 4 do
+            F.eq(keyword, F.fg(screen, 0, col), colorscheme .. ' keeps the keyword color')
+            F.eq('none', F.bg(screen, 0, col, 'none'), colorscheme .. ' has no glow')
+          end
+          F.eq('none', screen:lua("return package.loaded['black-modern.effects'] and 'loaded' or 'none'"), 'engine')
+        end)
+      end
+    end,
+  },
+  {
+    ':BlackModern enables glow and gradient in a theme of another plugin without setup()',
+    function()
+      local screen = F.open(CODE, 'habamax')
+      local keyword, background = F.fg(screen, 0, 0), F.bg(screen, 0, 0, 'none')
+      F.eq(keyword, F.fg(screen, 0, 4), 'plain keyword')
+      F.run(screen, 'BlackModern enable glow')
+      F.eq(keyword, F.fg(screen, 0, 4), 'glow keeps the text color')
+      assert(F.bg(screen, 0, 0, 'none') ~= background, 'keyword glows')
+      F.run(screen, 'BlackModern toggle')
+      F.eq(background, F.bg(screen, 0, 0, 'none'), 'toggle turns every effect off when one is on')
+      F.run(screen, 'BlackModern toggle')
+      assert(F.fg(screen, 0, 4) ~= keyword, 'toggle turns both effects on')
+      assert(F.bg(screen, 0, 0, 'none') ~= background, 'toggle turns both effects on')
+      screen:close()
+    end,
+  },
+  {
+    'VSCode Black derives effects from its syntax colors',
     function()
       with(CODE, 'vscode-black', nil, function(screen)
-        for col = 0, 4 do
-          F.eq(0x47A2ED, F.fg(screen, 0, col), 'plain keyword color')
-          F.eq(BLACK_BG, F.bg(screen, 0, col, BLACK_BG), 'no glow')
-        end
-      end)
-      with(CODE, 'vscode-black', { effects = { all_schemes = true } }, function(screen)
         F.eq(0x47A2ED, F.fg(screen, 0, 0), 'hue-shift gradient starts at the syntax color')
         assert(F.fg(screen, 0, 4) ~= 0x47A2ED, 'hue-shift gradient changes the color')
         assert(F.bg(screen, 0, 0, BLACK_BG) ~= BLACK_BG, 'glow in the text color')
@@ -256,7 +290,7 @@ return {
       with(CODE, 'christmas-night', { effects = { glow_opacity = 0 } }, function(screen)
         assert(F.bg(screen, 0, 0, CHRISTMAS_BG) ~= CHRISTMAS_BG, 'keyword still glows')
       end)
-      with(CODE, 'vscode-black', { effects = { glow_opacity = 0, all_schemes = true } }, function(screen)
+      with(CODE, 'vscode-black', { effects = { glow_opacity = 0 } }, function(screen)
         F.eq(BLACK_BG, F.bg(screen, 0, 0, BLACK_BG), 'derived glow is off')
       end)
     end,
