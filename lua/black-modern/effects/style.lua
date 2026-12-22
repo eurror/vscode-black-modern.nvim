@@ -59,12 +59,14 @@ function StyleFactory:create(spec)
       style.gradient_hl[level] = self.swatches:get('fg', rgb)
     end
   end
-  local strength = spec.glow and (spec.alpha or 0) * self.intensity or 0
-  if strength > 0 and (spec.radius or 0) > 0 then
+  -- Glow follows the first gradient stop while the gradient is drawn (IntelliJ `alignGlow`).
+  local glow = spec.glow and spec.stops and spec.stops[1] or spec.glow
+  local strength = (spec.alpha or 0) * self.intensity
+  if glow and strength > 0 and (spec.radius or 0) > 0 then
     style.glow_hl = {}
     local k, falloff = 0, 1
     while k == 0 or falloff >= MIN_FALLOFF do
-      local tint = Color.blend(spec.glow, self.bg, strength * falloff)
+      local tint = Color.blend(glow, self.bg, strength * falloff)
       style.glow_hl[k + 1] = self.swatches:get('bg', tint)
       k = k + 1
       falloff = self:falloff(k, spec.radius)

@@ -28,4 +28,5 @@ effects on and off:
 ```sh
 nvim --headless --clean -l tests/run.lua
 nvim --headless --clean -l tests/bench.lua 100000 neon-overdrive
+nvim --headless --clean -l tests/bench.lua 40000 neon-overdrive markdown
 ```

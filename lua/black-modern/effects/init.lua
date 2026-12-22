@@ -1,46 +1,42 @@
 --- Glow and gradient renderer. A single decoration provider draws ephemeral extmarks for
 --- the rows Neovim is redrawing, so cost scales with the screen, not with the file.
 local BufferState = require('black-modern.effects.buffer')
-local Painter = require('black-modern.effects.painter')
 local Profile = require('black-modern.effects.profile')
-local Scanner = require('black-modern.effects.scanner')
-local Swatches = require('black-modern.effects.swatches')
+local Renderer = require('black-modern.effects.renderer')
 -- Loading the highlighter registers its provider first, so syntax trees are parsed
 -- for a window before this provider reads them.
 local TSHighlighter = require('vim.treesitter.highlighter')
 
 local api = vim.api
 
----@class BlackModern.Engine : BlackModern.Pipeline
----@field private config BlackModern.Config
+---@class BlackModern.Engine
+---@field private effects BlackModern.EffectsConfig
 ---@field private ns integer
 ---@field private states table<integer, BlackModern.BufferState>
----@field private generation integer
----@field private swatches BlackModern.Swatches
 ---@field private mark vim.api.keyset.set_extmark Reused extmark options.
----@field profile? BlackModern.Profile
+---@field private stale boolean
+---@field private active_profile? BlackModern.Profile
+---@field private renderer? BlackModern.Renderer
 local Engine = {}
 Engine.__index = Engine
 
----@param config BlackModern.Config
+---@param effects BlackModern.EffectsConfig
 ---@return BlackModern.Engine
-function Engine.new(config)
+function Engine.new(effects)
   local self = setmetatable({
-    config = config,
+    effects = effects,
     ns = api.nvim_create_namespace('black-modern.effects'),
     states = {},
-    generation = 0,
-    swatches = Swatches.new(),
-    scanner = Scanner.new(),
+    stale = true,
     mark = { ephemeral = true, strict = false, end_row = 0, end_col = 0, hl_group = 0, priority = 0 },
   }, Engine)
-  self:refresh()
-  self:attach()
+  self:register_autocmds()
+  self:register_provider()
   return self
 end
 
 ---@private
-function Engine:attach()
+function Engine:register_autocmds()
   local group = api.nvim_create_augroup('BlackModernEffects', { clear = true })
   api.nvim_create_autocmd('ColorScheme', {
     group = group,
@@ -53,7 +49,7 @@ function Engine:attach()
     callback = function(args)
       local state = self.states[args.buf]
       if state then
-        state:diagnostics_changed(self.diagnostics)
+        state:diagnostics_changed()
       end
     end,
   })
@@ -63,10 +59,13 @@ function Engine:attach()
       self:drop(args.buf)
     end,
   })
+end
 
+---@private
+function Engine:register_provider()
   local provider = {
-    on_win = function(_, _, buf, toprow, botrow)
-      return self:on_win(buf, toprow, botrow)
+    on_win = function(_, _, buf, _, botrow)
+      return self:on_win(buf, botrow)
     end,
   }
   if vim.fn.has('nvim-0.12') == 1 then
@@ -91,47 +90,66 @@ function Engine:drop(buf)
   end
 end
 
---- Re-resolves the profile for the current colorscheme and configuration.
+--- Schedules the profile to be resolved again when it is next needed.
 function Engine:refresh()
-  self.generation = self.generation + 1
-  self.swatches:reset()
-  self.scanner:reset()
-  self.profile = Profile.resolve(vim.g.colors_name, self.config.effects, self.swatches)
-  self.painter = self.profile and Painter.new(self.profile) or nil
-  self.diagnostics = self.profile ~= nil and self.profile.strategy.diagnostics
-  if not self.profile then
+  self.stale = true
+end
+
+---@private
+function Engine:resolve()
+  if not self.stale then
+    return
+  end
+  self.stale = false
+  self.active_profile = Profile.resolve(vim.g.colors_name, self.effects)
+  self.renderer = self.active_profile and Renderer.new(self.active_profile)
+  if not self.renderer then
     for buf in pairs(self.states) do
       self:drop(buf)
     end
   end
 end
 
----@param config BlackModern.Config
-function Engine:configure(config)
-  self.config = config
+---@return BlackModern.Profile?
+function Engine:profile()
+  self:resolve()
+  return self.active_profile
+end
+
+---@param effects BlackModern.EffectsConfig
+function Engine:configure(effects)
+  self.effects = effects
   self:refresh()
-  api.nvim__redraw({ valid = false, flush = true })
 end
 
 ---@private
----@return boolean
-function Engine:on_win(buf, _, botrow)
-  if not self.profile then
-    return false
+---@param buf integer
+---@param parser vim.treesitter.LanguageTree
+---@return BlackModern.BufferState
+function Engine:state(buf, parser)
+  local state = self.states[buf]
+  if not state or state.parser ~= parser then
+    self:drop(buf)
+    state = BufferState.new(buf, parser)
+    self.states[buf] = state
   end
+  return state
+end
+
+---@private
+---@param buf integer
+---@param botrow integer
+---@return boolean
+function Engine:on_win(buf, botrow)
   local highlighter = TSHighlighter.active[buf]
   if not highlighter then
     return false
   end
-  local state = self.states[buf]
-  if not state or state.parser ~= highlighter.tree then
-    if state then
-      state:dispose()
-    end
-    state = BufferState.new(buf, highlighter.tree)
-    self.states[buf] = state
+  self:resolve()
+  if not self.renderer then
+    return false
   end
-  state:begin(self.generation, botrow, self.diagnostics)
+  self:state(buf, highlighter.tree):begin(self.renderer, botrow)
   return true
 end
 
@@ -146,7 +164,7 @@ function Engine:draw(buf, first, last)
   end
   local mark, ns = self.mark, self.ns
   for row = first, last do
-    local decorations = state:decorations(row, self)
+    local decorations = state:decorations(row)
     mark.end_row = row
     for i = 1, #decorations, 4 do
       mark.end_col, mark.hl_group, mark.priority = decorations[i + 1], decorations[i + 2], decorations[i + 3]

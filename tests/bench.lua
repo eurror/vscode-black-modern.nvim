@@ -1,13 +1,12 @@
---- Rendering benchmark: `nvim --headless --clean -l tests/bench.lua [lines] [colorscheme]`.
+--- Rendering benchmark: `nvim --headless --clean -l tests/bench.lua [lines] [colorscheme] [lua|markdown]`.
 --- Measures redraw time in a child Neovim with an attached UI, effects on vs off.
-local root = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h')
-vim.opt.rtp:prepend(root)
-package.path = ('%s/tests/?.lua;%s'):format(root, package.path)
-vim.fn.chdir(root)
+dofile(vim.fs.dirname(debug.getinfo(1, 'S').source:sub(2)) .. '/bootstrap.lua')
 
 local Screen = require('screen')
 
-local BLOCK = {
+local BLOCKS = {}
+
+BLOCKS.lua = {
   '-- Section %d: helpers for the generated benchmark file',
   'local M%d = { name = "module %d", size = %d, enabled = true }',
   'function M%d.compute(items, factor)',
@@ -24,12 +23,23 @@ local BLOCK = {
   '',
 }
 
---- Generates `count` lines of varied Lua code.
-local function source(count)
+BLOCKS.markdown = {
+  '# Section %d',
+  '',
+  'Some *emphasis* with `code` and a [link](https://example.com/%d).',
+  '',
+  '```lua',
+  'local value = %d',
+  '```',
+  '',
+}
+
+--- Generates `count` lines of varied code.
+local function source(count, lang)
   local lines, block = {}, 0
   while #lines < count do
     block = block + 1
-    for _, template in ipairs(BLOCK) do
+    for _, template in ipairs(BLOCKS[lang]) do
       lines[#lines + 1] = template:gsub('%%d', tostring(block)):gsub('%%%%', '%%')
     end
   end
@@ -80,22 +90,24 @@ end
 
 local count = tonumber(arg[1]) or 100000
 local colorscheme = arg[2] or 'neon-overdrive'
+local lang = arg[3] or 'lua'
 local results = {}
 for _, enabled in ipairs({ false, true }) do
   local screen = Screen.new(160, 50)
   screen:lua(
     [[
-    local lines, colorscheme, enabled = ...
-    vim.o.termguicolors = true
-    require('black-modern').setup({ effects = { enabled = enabled } })
-    vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
-    vim.treesitter.start(0, 'lua')
-    vim.treesitter.get_parser(0):parse(true)
-    vim.cmd.colorscheme(colorscheme)
-  ]],
-    source(count),
+  local lines, colorscheme, enabled, lang = ...
+  vim.o.termguicolors = true
+  require('black-modern').setup({ effects = { enabled = enabled } })
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+  vim.treesitter.start(0, lang)
+  vim.treesitter.get_parser(0):parse(true)
+  vim.cmd.colorscheme(colorscheme)
+]],
+    source(count, lang),
     colorscheme,
-    enabled
+    enabled,
+    lang
   )
   results[enabled and 'on' or 'off'] = measure(screen, enabled and 'effects on' or 'effects off')
   screen:close()

@@ -62,7 +62,9 @@ end
 ---@return BlackModern.Config
 function M.normalize(config)
   local result = vim.deepcopy(config)
-  local effects, defaults = result.effects, M.defaults.effects
+  local effects = type(result.effects) == "table" and result.effects or {}
+  local defaults = M.defaults.effects
+  result.effects = effects
   for key, default in pairs(defaults) do
     local range = RANGES[key]
     if range then

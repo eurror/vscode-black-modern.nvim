@@ -1,9 +1,6 @@
 --- Test runner: `nvim --headless --clean -l tests/run.lua [filter]`.
 --- Each `tests/*_spec.lua` returns a list of `{ name, fn }` cases.
-local root = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h')
-vim.opt.rtp:prepend(root)
-package.path = ('%s/tests/?.lua;%s'):format(root, package.path)
-vim.fn.chdir(root)
+local root = dofile(vim.fs.dirname(debug.getinfo(1, 'S').source:sub(2)) .. '/bootstrap.lua')
 
 local filter = arg[1]
 local passed, failed = 0, 0

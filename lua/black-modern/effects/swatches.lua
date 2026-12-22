@@ -7,14 +7,10 @@ Swatches.__index = Swatches
 
 local PREFIX = { fg = 'BlackModernFg', bg = 'BlackModernBg' }
 
+--- Groups are wiped by `:highlight clear`, so create a new instance after |ColorScheme|.
 ---@return BlackModern.Swatches
 function Swatches.new()
   return setmetatable({ ids = { fg = {}, bg = {} } }, Swatches)
-end
-
---- Groups are wiped by `:highlight clear`, so call this on |ColorScheme|.
-function Swatches:reset()
-  self.ids = { fg = {}, bg = {} }
 end
 
 ---@param attr 'fg'|'bg'

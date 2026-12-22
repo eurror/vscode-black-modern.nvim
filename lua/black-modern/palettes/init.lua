@@ -56,15 +56,4 @@ function M.get(name)
   return module and require(module) or nil
 end
 
---- Christmas Night preset ids, the default one first.
----@return string[]
-function M.preset_ids()
-  local effects = M.get("christmas-night").effects --[[@as BlackModern.PresetEffects]]
-  local ids = { effects.default }
-  for _, preset in ipairs(effects.presets) do
-    ids[#ids + 1] = preset.id
-  end
-  return ids
-end
-
 return M

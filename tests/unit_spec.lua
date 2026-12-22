@@ -1,4 +1,5 @@
 local Color = require('black-modern.color')
+local Commands = require('black-modern.commands')
 local Config = require('black-modern.config')
 
 return {
@@ -29,6 +30,27 @@ return {
       assert(effects.hue_shift == -180)
       assert(effects.gradient_steps == 2)
       assert(effects.glow == true)
+    end,
+  },
+  {
+    'config falls back to default effects when they are not a table',
+    function()
+      assert(vim.deep_equal(Config.new({ effects = true }), Config.new()))
+    end,
+  },
+  {
+    'command completion ignores modifiers and earlier commands',
+    function()
+      local function expect(expected, lead, line)
+        local actual = Commands.complete(lead, line)
+        assert(vim.deep_equal(expected, actual), ('%s: %s'):format(line, vim.inspect(actual)))
+      end
+      expect({ 'toggle' }, 't', 'BlackModern t')
+      expect({ 'disable', 'enable', 'preset', 'toggle' }, '', 'BlackModern ')
+      expect({ 'glow', 'gradient' }, 'g', 'BlackModern toggle g')
+      expect({ 'glow', 'gradient' }, 'g', 'silent BlackModern toggle g')
+      expect({ 'pine' }, 'p', 'BlackModern toggle | BlackModern preset p')
+      expect({}, '', 'BlackModern toggle glow ')
     end,
   },
 }

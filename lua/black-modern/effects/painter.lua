@@ -1,6 +1,6 @@
 --- Turns one line's colors into decorations: each word gets a per-character gradient and
 --- a glow behind it that fades over neighbouring cells.
-local NONE = require('black-modern.effects.strategy').NONE
+local NONE = require('black-modern.effects.kind').NONE
 
 local byte, floor = string.byte, math.floor
 
@@ -36,13 +36,11 @@ end
 ---@field private strategy BlackModern.Strategy
 ---@field private normal integer
 ---@field private steps integer
----@field max_columns integer
 ---@field private rgb integer[] Scratch: color per byte.
 ---@field private tok integer[] Scratch: id of the span that colored each byte.
 ---@field private diag integer[] Scratch: diagnostic kind per byte.
 local Painter = {}
 Painter.__index = Painter
-Painter.EMPTY = EMPTY
 
 ---@param profile BlackModern.Profile
 ---@return BlackModern.Painter
@@ -51,7 +49,6 @@ function Painter.new(profile)
     strategy = profile.strategy,
     normal = profile.normal_fg,
     steps = profile.steps,
-    max_columns = profile.max_columns,
     rgb = {},
     tok = {},
     diag = {},
@@ -86,7 +83,7 @@ function Painter:fill_spans(spans, n)
 end
 
 ---@private
----@param diags number[]
+---@param diags integer[]
 ---@param n integer
 function Painter:fill_diagnostics(diags, n)
   local diag = self.diag
@@ -165,11 +162,11 @@ end
 --- Builds decorations as a flat list of `start_col, end_col, hl_id, priority`.
 ---@param line string
 ---@param spans number[] Flat `start_col, end_col, rgb, priority` from the scanner.
----@param diags? number[] Flat `start_col, end_col, kind` for this row.
+---@param diags? integer[] Flat `start_col, end_col, kind` for this row.
 ---@return number[]
 function Painter:paint(line, spans, diags)
   local n = #line
-  if n == 0 or n > self.max_columns then
+  if n == 0 then
     return EMPTY
   end
   local rgb, tok, diag = self.rgb, self.tok, self.diag
@@ -192,7 +189,7 @@ function Painter:paint(line, spans, diags)
         e = e + 1
       end
       local color = rgb[col] == NORMAL and self.normal or rgb[col]
-      local style = strategy:style_for(color, d)
+      local style = strategy:style_for(color, d --[[@as BlackModern.Kind]])
       if style then
         if style.gradient_hl then
           self:gradient(out, line, col, e, style.gradient_hl)

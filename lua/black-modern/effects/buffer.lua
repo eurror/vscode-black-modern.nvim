@@ -2,25 +2,22 @@
 --- tree-sitter query cursor per chunk). Edits shift cached rows and drop only the edited
 --- ones; reparses drop only the rows whose syntax changed.
 local DiagnosticIndex = require('black-modern.effects.diagnostics')
-local Painter = require('black-modern.effects.painter')
 
 --- Rows scanned with one query cursor; bounded so folds and far scroll targets stay cheap.
 local CHUNK_ROWS = 128
 --- Cache size that triggers a reset, bounding memory while scrolling through huge files.
 local MAX_CACHED_ROWS = 2048
 
----@class BlackModern.Pipeline
----@field scanner BlackModern.Scanner
----@field painter BlackModern.Painter
----@field diagnostics boolean
+---@type number[]
+local EMPTY = {}
 
 ---@class BlackModern.BufferState
----@field buf integer
 ---@field parser vim.treesitter.LanguageTree
+---@field private buf integer
 ---@field private rows table<integer, number[]>
 ---@field private cached integer
----@field private generation integer
 ---@field private botrow integer
+---@field private renderer? BlackModern.Renderer
 ---@field private diagnostics BlackModern.DiagnosticIndex
 ---@field private unregister? fun()
 local BufferState = {}
@@ -35,50 +32,71 @@ function BufferState.new(buf, parser)
     parser = parser,
     rows = {},
     cached = 0,
-    generation = -1,
     botrow = 0,
     diagnostics = DiagnosticIndex.new(buf),
   }, BufferState)
-  local function invalidate()
+  self:subscribe()
+  return self
+end
+
+---@private
+function BufferState:subscribe()
+  local function reset()
     self:invalidate()
   end
   -- Neovim < 0.11 returns no unregister function; stale callbacks then only touch a
   -- cache nobody reads.
-  self.unregister = parser:register_cbs({
+  self.unregister = self.parser:register_cbs({
     on_bytes = function(_, _, start_row, _, _, old_rows, _, _, new_rows)
       self:edited(start_row, old_rows, new_rows)
     end,
     on_changedtree = function(changes)
-      self:changed(changes)
+      for _, change in ipairs(changes) do
+        self:drop(change[1], change[4])
+      end
     end,
-    on_child_added = invalidate,
-    on_child_removed = invalidate,
+    on_child_added = reset,
+    on_child_removed = reset,
   }, true)
-  return self
 end
 
+---@private
 function BufferState:invalidate()
   self.rows = {}
   self.cached = 0
 end
 
+---@private
+---@param first integer
+---@param last integer Inclusive.
+function BufferState:drop(first, last)
+  if self.cached == 0 then
+    return
+  end
+  if last - first > MAX_CACHED_ROWS then
+    return self:invalidate()
+  end
+  local rows = self.rows
+  for row = first, last do
+    if rows[row] then
+      rows[row] = nil
+      self.cached = self.cached - 1
+    end
+  end
+end
+
 --- Text in rows [start_row, start_row + old_rows] became [start_row, start_row + new_rows].
+---@private
 ---@param start_row integer
 ---@param old_rows integer
 ---@param new_rows integer
 function BufferState:edited(start_row, old_rows, new_rows)
-  local rows, delta, last = self.rows, new_rows - old_rows, start_row + old_rows
+  local delta, last = new_rows - old_rows, start_row + old_rows
   if delta == 0 then
-    for row = start_row, last do
-      if rows[row] then
-        rows[row] = nil
-        self.cached = self.cached - 1
-      end
-    end
-    return
+    return self:drop(start_row, last)
   end
   local shifted, cached = {}, 0
-  for row, decorations in pairs(rows) do
+  for row, decorations in pairs(self.rows) do
     if row < start_row or row > last then
       shifted[row > last and row + delta or row] = decorations
       cached = cached + 1
@@ -87,32 +105,12 @@ function BufferState:edited(start_row, old_rows, new_rows)
   self.rows, self.cached = shifted, cached
 end
 
---- Drops rows whose syntax tree changed after a parse.
----@param changes Range6[]
-function BufferState:changed(changes)
-  for _, change in ipairs(changes) do
-    local first, last = change[1], change[4]
-    if last - first > MAX_CACHED_ROWS then
-      return self:invalidate()
-    end
-    for row = first, last do
-      if self.rows[row] then
-        self.rows[row] = nil
-        self.cached = self.cached - 1
-      end
-    end
-  end
-end
-
 --- Marks are recreated right away, like Neovim's underlines, so edits made before the
 --- next redraw move them too. They stay current while the profile ignores diagnostics,
 --- ready for switching back to one that styles them.
----@param styled boolean Whether the current profile styles diagnostics.
-function BufferState:diagnostics_changed(styled)
-  self.diagnostics:invalidate()
-  self.diagnostics:sync()
-  if styled then
-    self:invalidate()
+function BufferState:diagnostics_changed()
+  for _, range in ipairs(self.diagnostics:sync()) do
+    self:drop(range[1], range[3])
   end
 end
 
@@ -125,17 +123,16 @@ function BufferState:dispose()
 end
 
 --- Starts a window redraw.
----@param generation integer Effect profile generation.
+---@param renderer BlackModern.Renderer
 ---@param botrow integer Last buffer row of the window being drawn.
----@param diagnostics boolean Whether the profile styles diagnostics.
-function BufferState:begin(generation, botrow, diagnostics)
-  if generation ~= self.generation then
-    self.generation = generation
+function BufferState:begin(renderer, botrow)
+  if renderer ~= self.renderer then
+    self.renderer = renderer
     self:invalidate()
   end
   self.botrow = botrow
-  if diagnostics then
-    self.diagnostics:sync()
+  if renderer.uses_diagnostics then
+    self.diagnostics:ensure()
   end
 end
 
@@ -145,15 +142,12 @@ function BufferState:store(row, decorations)
   self.cached = self.cached + 1
 end
 
---- Computes rows from `row` up to the window bottom, the next cached row or a long line.
+--- Lines from `row` up to the window bottom, the next cached row or a long line.
 ---@private
 ---@param row integer
----@param pipeline BlackModern.Pipeline
-function BufferState:fill(row, pipeline)
-  if self.cached >= MAX_CACHED_ROWS then
-    self:invalidate()
-  end
-  local stop = math.min(row + CHUNK_ROWS, math.max(self.botrow + 1, row + 1))
+---@return string[]
+function BufferState:pending_lines(row)
+  local stop = math.min(row + CHUNK_ROWS, math.max(self.botrow, row) + 1)
   for r = row + 1, stop - 1 do
     if self.rows[r] then
       stop = r
@@ -161,35 +155,35 @@ function BufferState:fill(row, pipeline)
     end
   end
   local lines = vim.api.nvim_buf_get_lines(self.buf, row, stop, false)
-  local count, max_columns = #lines, pipeline.painter.max_columns
-  for i = 1, count do
-    if #lines[i] > max_columns then
-      count = i - 1
-      break
+  for i, line in ipairs(lines) do
+    if #line > self.renderer.max_columns then
+      return vim.list_slice(lines, 1, i - 1)
     end
   end
-  if count == 0 then
-    return self:store(row, Painter.EMPTY)
-  end
-  stop = row + count
+  return lines
+end
 
-  local spans = {}
-  for r = row, stop - 1 do
-    spans[r] = {}
+---@private
+---@param row integer
+function BufferState:fill(row)
+  if self.cached >= MAX_CACHED_ROWS then
+    self:invalidate()
   end
-  pipeline.scanner:collect(self.parser, self.buf, row, stop, spans)
-  local diags = pipeline.diagnostics and self.diagnostics:rows(row, stop) or nil
-  for r = row, stop - 1 do
-    self:store(r, pipeline.painter:paint(lines[r - row + 1], spans[r], diags and diags[r]))
+  local lines = self:pending_lines(row)
+  if #lines == 0 then
+    return self:store(row, EMPTY)
+  end
+  local rendered = self.renderer:render(self.buf, row, lines, self.parser, self.diagnostics)
+  for i, decorations in ipairs(rendered) do
+    self:store(row + i - 1, decorations)
   end
 end
 
 ---@param row integer
----@param pipeline BlackModern.Pipeline
 ---@return number[] decorations Flat `start_col, end_col, hl_id, priority`.
-function BufferState:decorations(row, pipeline)
+function BufferState:decorations(row)
   if not self.rows[row] then
-    self:fill(row, pipeline)
+    self:fill(row)
   end
   return self.rows[row]
 end

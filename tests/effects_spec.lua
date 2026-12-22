@@ -250,4 +250,38 @@ return {
       end)
     end,
   },
+  {
+    'glow_opacity only affects derived effects',
+    function()
+      with(CODE, 'christmas-night', { effects = { glow_opacity = 0 } }, function(screen)
+        assert(F.bg(screen, 0, 0, CHRISTMAS_BG) ~= CHRISTMAS_BG, 'keyword still glows')
+      end)
+      with(CODE, 'vscode-black', { effects = { glow_opacity = 0, all_schemes = true } }, function(screen)
+        F.eq(BLACK_BG, F.bg(screen, 0, 0, BLACK_BG), 'derived glow is off')
+      end)
+    end,
+  },
+  {
+    'load() switches effects without a ColorScheme event',
+    function()
+      with(CODE, 'rainy-noir', nil, function(screen)
+        screen:lua("require('black-modern').load('neon-overdrive'); vim.cmd('redraw!')")
+        F.eq(0xFF2E97, F.fg(screen, 0, 0), 'Synthwave first stop')
+        assert(F.bg(screen, 0, 0, NEON_BG) ~= NEON_BG, 'keyword glows')
+      end)
+    end,
+  },
+  {
+    'edits above and inside injections keep their effects current',
+    function()
+      local markdown = { '# Title', '', '```lua', 'local x = 1', '```' }
+      with(markdown, 'rainy-noir', nil, function(screen)
+        F.run(screen, "call append(0, ['intro', ''])")
+        F.eq(0xE6E8EA, F.fg(screen, 5, 0), 'moved keyword keeps its gradient')
+        F.run(screen, "call setline(6, 'x = greet()')")
+        F.eq(RAINY_BG, F.bg(screen, 5, 0, RAINY_BG), 'variable has no glow')
+        F.eq(0xE0C08A, F.fg(screen, 5, 4), 'new call gets the function gradient')
+      end, 'markdown')
+    end,
+  },
 }

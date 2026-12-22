@@ -11,25 +11,25 @@ local M = {}
 function M.open(lines, colorscheme, opts, lang)
   local screen = Screen.new(80, 16)
   screen:lua(
-    [[
-    local lines, colorscheme, opts, lang = ...
-    vim.o.termguicolors = true
-    vim.o.signcolumn = 'no'
-    vim.diagnostic.config({ signs = false, virtual_text = false })
-    if opts ~= vim.NIL then
-      require('black-modern').setup(opts)
-    end
-    local buf = vim.api.nvim_get_current_buf()
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    vim.treesitter.start(buf, lang)
-    vim.treesitter.get_parser(buf):parse(true)
-    vim.cmd.colorscheme(colorscheme)
-    vim.cmd('redraw!')
-  ]],
-    lines,
-    colorscheme,
-    opts or vim.NIL,
-    lang or 'lua'
+  [[
+  local lines, colorscheme, opts, lang = ...
+  vim.o.termguicolors = true
+  vim.o.signcolumn = 'no'
+  vim.diagnostic.config({ signs = false, virtual_text = false })
+  if opts ~= vim.NIL then
+    require('black-modern').setup(opts)
+  end
+  local buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.treesitter.start(buf, lang)
+  vim.treesitter.get_parser(buf):parse(true)
+  vim.cmd.colorscheme(colorscheme)
+  vim.cmd('redraw!')
+]],
+  lines,
+  colorscheme,
+  opts or vim.NIL,
+  lang or 'lua'
   )
   return screen
 end

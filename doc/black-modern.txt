@@ -194,6 +194,10 @@ nothing.
   computed decorations are cached per row (at most 2048 rows per buffer).
 - Edits shift the cache (|nvim_buf_attach()| `on_bytes`); a reparse drops
   only the rows whose syntax changed.
+- Injected trees outside the drawn rows are skipped using the regions stored
+  by |LanguageTree:included_regions()|, so files with thousands of injections
+  (large Markdown documents) stay cheap.
+- New diagnostics recompute only the rows they touch.
 - Gradient colors are quantized to `gradient_steps` levels, so highlight
   groups are shared and created once per color.
 - Buffers without tree-sitter highlighting and colorschemes without effects
