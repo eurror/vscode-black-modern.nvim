@@ -1,4 +1,4 @@
-*black-modern.txt*        VSCode Black Modern themes with glow and gradients
+*black-modern.txt*        VSCode Black Modern themes with gradients and glow
 
 ==============================================================================
 CONTENTS                                               *black-modern-contents*
@@ -8,21 +8,23 @@ CONTENTS                                               *black-modern-contents*
   3. Colorschemes ............................. |black-modern-colorschemes|
   4. Configuration ............................ |black-modern-config|
   5. Effects .................................. |black-modern-effects|
-  6. Commands ................................. |black-modern-commands|
-  7. Lua API .................................. |black-modern-api|
-  8. Performance .............................. |black-modern-performance|
-  9. Limitations .............................. |black-modern-limitations|
+  6. Glow in kitty ............................ |black-modern-glow|
+  7. Commands ................................. |black-modern-commands|
+  8. Lua API .................................. |black-modern-api|
+  9. Performance .............................. |black-modern-performance|
+ 10. Limitations .............................. |black-modern-limitations|
 
 ==============================================================================
                                                                 *black-modern*
 1. INTRODUCTION                                    *black-modern-introduction*
 
 Neovim port of the VSCode Black Modern IntelliJ plugin: four dark
-colorschemes and the plugin's per-character text gradients and glow.
+colorschemes and the plugin's per-character text gradients. A shader for the
+kitty terminal adds the glow.
 
 Gradients recolor each character of a token along the colors of its style.
-Glow tints the cell background behind a token and fades out over a few
-neighboring cells (a terminal cannot blur, so the halo is horizontal).
+Neovim can only color whole cells, so the glow around the letter shapes is
+drawn by the terminal, see |black-modern-glow|.
 
 Requirements:
 - Neovim 0.10 or newer (0.12+ uses the `on_range` decoration callback).
@@ -44,7 +46,7 @@ The Neovim plugin lives at the repository root (`lua/`, `colors/`,
       priority = 1000,
       config = function()
         require('black-modern').setup({
-          effects = { glow = true, gradient = true },
+          effects = { gradient = true },
         })
         vim.cmd.colorscheme('rainy-noir')
       end,
@@ -56,7 +58,7 @@ With the built-in package manager (Neovim 0.12+): >lua
     vim.cmd.colorscheme('neon-overdrive')
 <
 |black-modern.setup()| is optional; colorschemes load with the defaults, which
-leave glow and gradient off.
+leave the gradient off.
 
 ==============================================================================
 3. COLORSCHEMES                                    *black-modern-colorschemes*
@@ -64,14 +66,13 @@ leave glow and gradient off.
 `vscode-black`      VS Code Dark Modern colors on a black editor. Effects are
                   derived from the syntax colors.
 `christmas-night`   Festive palette. Gradients come from the preset selected
-                  by `effects.preset`; keywords, functions, types, numbers
-                  and constants glow in their own color.
+                  by `effects.preset`.
 `rainy-noir`        Near-black editor (`#0F1113`) with subdued gray syntax.
                   Fixed semantic gradients for keywords, functions, types,
-                  numbers and strings; glow on keywords and functions.
+                  numbers and strings.
 `neon-overdrive`    Cyberpunk palette on `#0D0B1A`. Synthwave keywords, Ice
                   Hack functions, Toxic constants, Voltage strings and
-                  Plasma types, each with its own glow.
+                  Plasma types.
 
 Each colorscheme sets UI, diagnostic, LSP, legacy syntax, tree-sitter and
 terminal colors. Use `on_highlights` (|black-modern-config|) to adjust them.
@@ -87,15 +88,9 @@ values of a wrong type fall back to the default. Defaults: >lua
 
     require('black-modern').setup({
       effects = {
-        glow = false,          -- glow behind text, in any colorscheme
         gradient = false,      -- per-character gradient, in any colorscheme
-        glow_radius = 6,       -- px, 1..24: christmas-night and derived
-        glow_opacity = 60,     -- %, 0..100: derived glow
         hue_shift = 45,        -- degrees, -180..180: derived gradient
         preset = 'christmas',  -- christmas-night preset, see below
-        glow_intensity = 0.5,  -- 0..1, how strongly glow tints the cell
-        cell_width = 9,        -- px per terminal cell, converts radii to
-                               -- cells
         gradient_steps = 32,   -- 2..64 quantized colors per gradient
         max_columns = 1024,    -- longer lines get no effects
       },
@@ -128,38 +123,56 @@ group name and the palette (`palette.name`, `palette.ui`, `palette.syntax`,
 ==============================================================================
 5. EFFECTS                                              *black-modern-effects*
 
-Glow and gradient are off by default. Once enabled, by |black-modern.setup()|
-or |:BlackModern|, they apply to every colorscheme and follow the IntelliJ
+The gradient is off by default. Once enabled, by |black-modern.setup()| or
+|:BlackModern|, it applies to every colorscheme and follows the IntelliJ
 plugin:
 
 - Rainy Noir and Neon Overdrive pick a style from the token's syntax color.
   Ranges with an error diagnostic use the error style (Neon Sign in Rainy
   Noir); ranges with a warning get no effects and keep their underline.
   Like the underlines, these ranges follow edits until the next publish.
-- Christmas Night recolors tokens with the selected preset and glows with
-  per-role opacity. Diagnostics do not change its effects.
+- Christmas Night recolors tokens with the selected preset. Diagnostics do not
+  change its effects.
 - VSCode Black and colorschemes of other plugins get derived effects: a
   gradient from the text color to the same color rotated by `hue_shift`
-  degrees (grays stay as they are) and a glow of the text color at
-  `glow_opacity`.
-
-When both effects are active, the glow takes the first gradient color.
-A glow radius of 6 px stays within the token; 12 px adds one halo cell and
-24 px three (with `cell_width = 9`).
+  degrees (grays stay as they are).
 
 Effects are drawn above tree-sitter and LSP semantic token highlights and
-below diagnostic highlights, and only set the foreground or background, so
+below diagnostic highlights, and only set the foreground, so
 bold, italic and underlines of the syntax groups are kept.
 
 ==============================================================================
-6. COMMANDS                                            *black-modern-commands*
+6. GLOW IN KITTY                                           *black-modern-glow*
+
+`kitty/black-modern-glow.pipeline` is a custom shader for kitty 0.49 or newer.
+It blurs the drawn letters and adds the light around them, so the halo follows
+the letter shapes and takes the text color, including gradients. kitty needs
+the `slangc` compiler to load it (package `shader-slang` on Arch Linux).
+
+Add to `kitty.conf`, with the path of the installed plugin: >
+
+    custom_shaders ~/.local/share/nvim/lazy/vscode-black-modern.nvim/kitty/black-modern-glow.pipeline
+    map kitty_mod+f9 shader_event black-modern-glow
+<
+The mapping turns the glow off and on again. The glow is drawn in the active
+kitty window while it runs a full screen program, which includes programs
+other than Neovim. Saturated, bright colors glow; gray and white text, dark
+backgrounds and dim comments glow little or not at all. Bright colored
+backgrounds glow too.
+
+To tune it, copy `kitty/` to `~/.config/kitty/shaders/`, set
+`custom_shaders black-modern-glow` and edit the pipeline file:
+  `GLOW_RADIUS`     halo size in screen pixels (6)
+  `GLOW_STRENGTH`   halo brightness (0.8)
+
+==============================================================================
+7. COMMANDS                                            *black-modern-commands*
 
                                                                 *:BlackModern*
-:BlackModern enable [effects|glow|gradient]
-:BlackModern disable [effects|glow|gradient]
-:BlackModern toggle [effects|glow|gradient]
-        Switch both effects (the default) or only glow or gradient. `toggle`
-        turns both off when at least one is on.
+:BlackModern enable [effects|gradient]
+:BlackModern disable [effects|gradient]
+:BlackModern toggle [effects|gradient]
+        Switch the gradient. `effects`, the default, is the same.
 
 :BlackModern preset {id}
         Select the Christmas Night preset, see |black-modern-config|.
@@ -167,7 +180,7 @@ bold, italic and underlines of the syntax groups are kept.
 Arguments complete with <Tab>.
 
 ==============================================================================
-7. LUA API                                                  *black-modern-api*
+8. LUA API                                                  *black-modern-api*
 
 `require('black-modern')` provides:
 
@@ -181,10 +194,10 @@ load({name})                                    *black-modern.load()*
 
 set_effects({patch})                            *black-modern.set_effects()*
         Updates `effects` options at runtime and redraws, e.g. >lua
-            require('black-modern').set_effects({ glow_radius = 24 })
+            require('black-modern').set_effects({ hue_shift = 90 })
 <
 ==============================================================================
-8. PERFORMANCE                                      *black-modern-performance*
+9. PERFORMANCE                                      *black-modern-performance*
 
 Effects are drawn by one decoration provider
 (|nvim_set_decoration_provider()|) with ephemeral extmarks, only for the rows
@@ -204,7 +217,7 @@ nothing.
 - New diagnostics recompute only the rows they touch.
 - Gradient colors are quantized to `gradient_steps` levels, so highlight
   groups are shared and created once per color.
-- The effects engine is loaded when glow or gradient is first enabled; buffers
+- The effects engine is loaded when the gradient is first enabled; buffers
   without tree-sitter highlighting are skipped before any work.
 
 Measured on a 100 000 line Lua buffer, 160x50 grid, `neon-overdrive`
@@ -215,13 +228,12 @@ cost is the tree-sitter query itself.
 Lower `max_columns` for files with very long lines (minified code).
 
 ==============================================================================
-9. LIMITATIONS                                      *black-modern-limitations*
+10. LIMITATIONS                                     *black-modern-limitations*
 
 - Effects need tree-sitter highlighting; legacy |:syntax| buffers only get
   the colorscheme.
 - Styles come from tree-sitter captures, not LSP semantic tokens.
-- Glow is a horizontal background tint blended with the |hl-Normal|
-  background, so it is slightly off on |hl-CursorLine|.
+- Glow needs kitty, see |black-modern-glow|.
 - Lines longer than `max_columns` bytes get no effects.
 
  vim:tw=78:ts=8:noet:ft=help:norl:

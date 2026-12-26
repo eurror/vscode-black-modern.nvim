@@ -48,9 +48,9 @@ return {
   effects = {
     styles = {
       -- Headlights
-      keyword = { stops = { '#e6e8ea', '#8e9aa6' }, glow = 0x26, radius = 12 },
+      keyword = { stops = { '#e6e8ea', '#8e9aa6' } },
       -- Streetlamp
-      func = { stops = { '#e0c08a', '#9c7e52' }, glow = 0x4D, radius = 24 },
+      func = { stops = { '#e0c08a', '#9c7e52' } },
       -- Fog
       type = { stops = { '#a9b4be', '#7a8794' } },
       -- Drizzle
@@ -58,6 +58,6 @@ return {
       string = { stops = { '#8fa6bc', '#8e9aa6' } },
     },
     -- Neon Sign
-    error = { stops = { '#e0726e', '#d05c5a' }, glow = 0x59, radius = 24 },
+    error = { stops = { '#e0726e', '#d05c5a' } },
   },
 }

@@ -23,13 +23,12 @@ return {
     'config clamps numbers and rejects wrong types',
     function()
       local effects = Config.new({
-        effects = { glow_radius = 100, glow_opacity = 'x', hue_shift = -500, gradient_steps = 1.7, glow = 1 },
+        effects = { hue_shift = -500, gradient_steps = 1.7, max_columns = 'x', gradient = 1 },
       }).effects
-      assert(effects.glow_radius == 24)
-      assert(effects.glow_opacity == 60)
       assert(effects.hue_shift == -180)
       assert(effects.gradient_steps == 2)
-      assert(effects.glow == false)
+      assert(effects.max_columns == 1024)
+      assert(effects.gradient == false)
     end,
   },
   {
@@ -47,10 +46,10 @@ return {
       end
       expect({ 'toggle' }, 't', 'BlackModern t')
       expect({ 'disable', 'enable', 'preset', 'toggle' }, '', 'BlackModern ')
-      expect({ 'glow', 'gradient' }, 'g', 'BlackModern toggle g')
-      expect({ 'glow', 'gradient' }, 'g', 'silent BlackModern toggle g')
+      expect({ 'gradient' }, 'g', 'BlackModern toggle g')
+      expect({ 'gradient' }, 'g', 'silent BlackModern toggle g')
       expect({ 'pine' }, 'p', 'BlackModern toggle | BlackModern preset p')
-      expect({}, '', 'BlackModern toggle glow ')
+      expect({}, '', 'BlackModern toggle gradient ')
     end,
   },
 }

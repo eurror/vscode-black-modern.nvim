@@ -1,23 +1,14 @@
---- Turns one line's colors into decorations: each word gets a per-character gradient and
---- a glow behind it that fades over neighbouring cells.
+--- Turns one line's colors into decorations: each word gets a per-character gradient.
 local NONE = require('black-modern.effects.kind').NONE
 
 local byte, floor = string.byte, math.floor
 
 --- Above tree-sitter (100) and LSP semantic tokens (125), below diagnostics (150).
 local GRADIENT_PRIORITY = 130
---- Glow only sets a background; halo cells further away get lower priorities.
-local GLOW_PRIORITY = 120
 
 ---@param b integer
 local function is_space(b)
   return b == 32 or (b >= 9 and b <= 13)
-end
-
---- Single-byte, single-cell character that a glow halo may tint.
----@param b? integer
-local function is_cell(b)
-  return b ~= nil and b >= 32 and b < 0x7F
 end
 
 ---@param out number[]
@@ -137,24 +128,6 @@ function Painter:gradient(out, line, s, e, hl)
   push(out, run_start - 1, e - 1, run_hl, GRADIENT_PRIORITY)
 end
 
---- Glow behind `line[s, e)` plus a halo that stops at tabs and multi-byte characters.
----@private
-function Painter:glow(out, line, s, e, glow_hl)
-  push(out, s - 1, e - 1, glow_hl[1], GLOW_PRIORITY)
-  local left_open, right_open = true, true
-  for k = 1, #glow_hl - 1 do
-    local left, right = s - k, e - 1 + k
-    left_open = left_open and left >= 1 and is_cell(byte(line, left))
-    right_open = right_open and is_cell(byte(line, right))
-    if left_open then
-      push(out, left - 1, left, glow_hl[k + 1], GLOW_PRIORITY - k)
-    end
-    if right_open then
-      push(out, right - 1, right, glow_hl[k + 1], GLOW_PRIORITY - k)
-    end
-  end
-end
-
 --- Builds decorations as a flat list of `start_col, end_col, hl_id, priority`.
 ---@param line string
 ---@param spans number[] Flat `start_col, end_col, rgb, priority` from the scanner.
@@ -183,12 +156,7 @@ function Painter:paint(line, spans, diags)
       end
       local style = stylesheet:get(rgb[col], d --[[@as BlackModern.Kind]])
       if style then
-        if style.gradient_hl then
-          self:gradient(out, line, col, e, style.gradient_hl)
-        end
-        if style.glow_hl then
-          self:glow(out, line, col, e, style.glow_hl)
-        end
+        self:gradient(out, line, col, e, style)
       end
       col = e
     end

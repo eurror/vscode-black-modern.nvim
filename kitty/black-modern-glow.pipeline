@@ -1,0 +1,20 @@
+textures a
+
+var int GLOW_RADIUS = 6
+var float GLOW_STRENGTH = 0.8
+
+startgroup
+    shaders black-modern-glow-spread
+    output_texture a
+endgroup
+
+startgroup
+    animation_toggle user:black-modern-glow
+    animation_step 0
+    shaders black-modern-glow-off
+    output_texture a
+endgroup
+
+startgroup
+    shaders black-modern-glow-composite
+endgroup

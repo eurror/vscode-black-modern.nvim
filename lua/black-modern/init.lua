@@ -14,7 +14,7 @@ local function sync_engine()
   local effects = config.effects
   if engine then
     engine:configure(effects)
-  elseif effects.glow or effects.gradient then
+  elseif effects.gradient then
     engine = require('black-modern.effects').new(effects)
   end
 end
@@ -50,7 +50,7 @@ function M.load(name)
   sync_engine()
 end
 
---- Updates effect options at runtime, e.g. `set_effects({ glow = true })`.
+--- Updates effect options at runtime, e.g. `set_effects({ gradient = true })`.
 ---@param patch table<string, any> Fields of |black-modern-config| `effects`.
 function M.set_effects(patch)
   apply(Config.new({

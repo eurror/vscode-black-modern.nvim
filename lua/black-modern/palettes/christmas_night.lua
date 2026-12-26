@@ -43,12 +43,11 @@ return {
   },
   effects = {
     styles = {
-      keyword = { preset = 'candy-cane', stops = { '#f25563', '#ffe5e9' }, glow = 0x66 },
-      func = { preset = 'golden-star', stops = { '#ffe38a', '#ff9f1c' }, glow = 0x80 },
+      keyword = { preset = 'candy-cane', stops = { '#f25563', '#ffe5e9' } },
+      func = { preset = 'golden-star', stops = { '#ffe38a', '#ff9f1c' } },
       string = { preset = 'pine', stops = { '#52b788', '#b7e4c7' } },
-      type = { preset = 'frost', stops = { '#8ecae6', '#e0f4ff' }, glow = 0x59 },
-      constant = { preset = 'aurora', stops = { '#8ecae6', '#cdb4db' }, glow = 0x4D },
-      number = { glow = 0x4D },
+      type = { preset = 'frost', stops = { '#8ecae6', '#e0f4ff' } },
+      constant = { preset = 'aurora', stops = { '#8ecae6', '#cdb4db' } },
     },
   },
 }

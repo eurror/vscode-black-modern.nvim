@@ -6,8 +6,7 @@ local M = {}
 
 ---@type table<string, string[]> Effect options switched by each target.
 local TARGETS = {
-  effects = { 'glow', 'gradient' },
-  glow = { 'glow' },
+  effects = { 'gradient' },
   gradient = { 'gradient' },
 }
 

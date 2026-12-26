@@ -14,7 +14,7 @@ Renderer.__index = Renderer
 ---@return BlackModern.Renderer
 function Renderer.new(effects)
   local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
-  local stylesheet = Stylesheet.new(vim.g.colors_name, normal.bg or 0, effects)
+  local stylesheet = Stylesheet.new(vim.g.colors_name, effects)
   return setmetatable({
     max_columns = effects.max_columns,
     uses_diagnostics = stylesheet.uses_diagnostics,

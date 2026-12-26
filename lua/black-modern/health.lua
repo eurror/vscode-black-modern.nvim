@@ -14,7 +14,7 @@ function M.check()
   if vim.o.termguicolors then
     health.ok("'termguicolors' is enabled")
   else
-    health.warn("'termguicolors' is disabled; theme colors, gradients and glow need 24-bit color")
+    health.warn("'termguicolors' is disabled; theme colors and gradients need 24-bit color")
   end
 
   local names = require('black-modern.palettes').names()
@@ -25,12 +25,11 @@ function M.check()
     health.info(('Bundled colorschemes: %s'):format(table.concat(names, ', ')))
   end
 
-  local effects = require('black-modern').config().effects
-  if not effects.glow and not effects.gradient then
-    health.info('Glow and gradient are off; turn them on with `:BlackModern enable`')
+  if not require('black-modern').config().effects.gradient then
+    health.info('Gradient is off; turn it on with `:BlackModern enable`')
     return
   end
-  health.ok(('Glow is %s, gradient is %s'):format(effects.glow and 'on' or 'off', effects.gradient and 'on' or 'off'))
+  health.ok('Gradient is on')
 
   local buf = vim.api.nvim_get_current_buf()
   if require('vim.treesitter.highlighter').active[buf] then

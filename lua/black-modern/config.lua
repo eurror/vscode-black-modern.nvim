@@ -2,14 +2,9 @@
 local M = {}
 
 ---@class BlackModern.EffectsConfig
----@field glow boolean Glow behind text.
 ---@field gradient boolean Per-character text gradient.
----@field glow_radius integer Glow radius in pixels where the theme sets none (1..24).
----@field glow_opacity integer Glow opacity in percent for themes without own effects (0..100).
 ---@field hue_shift integer Gradient hue shift in degrees for themes without own effects (-180..180).
 ---@field preset string Christmas Night gradient preset id.
----@field glow_intensity number How strongly glow tints cell backgrounds (0..1).
----@field cell_width number Assumed terminal cell width in pixels, converts glow radius to cells.
 ---@field gradient_steps integer Number of quantized gradient colors per style (2..64).
 ---@field max_columns integer Lines longer than this many bytes are left without effects.
 
@@ -19,25 +14,16 @@ local M = {}
 
 ---@type BlackModern.EffectsConfig
 local DEFAULTS = {
-  glow = false,
   gradient = false,
-  glow_radius = 6,
-  glow_opacity = 60,
   hue_shift = 45,
   preset = 'christmas',
-  glow_intensity = 0.5,
-  cell_width = 9,
   gradient_steps = 32,
   max_columns = 1024,
 }
 
 ---@type table<string, { [1]: number, [2]: number, integer: boolean? }>
 local RANGES = {
-  glow_radius = { 1, 24, integer = true },
-  glow_opacity = { 0, 100, integer = true },
   hue_shift = { -180, 180, integer = true },
-  glow_intensity = { 0, 1 },
-  cell_width = { 1, 64 },
   gradient_steps = { 2, 64, integer = true },
   max_columns = { 1, math.huge, integer = true },
 }

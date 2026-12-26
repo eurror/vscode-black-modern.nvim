@@ -13,10 +13,9 @@ local Stylesheet = {}
 Stylesheet.__index = Stylesheet
 
 ---@param palette BlackModern.Palette
----@param bg integer
 ---@param effects BlackModern.EffectsConfig
 ---@return BlackModern.Stylesheet
-local function themed(palette, bg, effects)
+local function themed(palette, effects)
   local ids = Palettes.preset_ids()
   local preset = vim.list_contains(ids, effects.preset) and effects.preset or Palettes.ALL_PRESETS
 
@@ -27,13 +26,10 @@ local function themed(palette, bg, effects)
   local function create(role, def)
     local color = Color.parse(palette.syntax[role] or palette.diag[role])
     local selected = preset == Palettes.ALL_PRESETS or not def.preset or def.preset == preset
-    local style = Style.new({
-      stops = selected and def.stops and vim.tbl_map(Color.parse, def.stops) or nil,
-      glow = color,
-      alpha = (def.glow or 0) / 0xFF,
-      radius = def.radius or effects.glow_radius,
-    }, bg, effects)
-    return color, style
+    if not selected or not def.stops then
+      return color
+    end
+    return color, Style.new(vim.tbl_map(Color.parse, def.stops), effects.gradient_steps)
   end
 
   local self = { uses_diagnostics = palette.effects.error ~= nil, styles = {} }
@@ -47,20 +43,14 @@ local function themed(palette, bg, effects)
   return setmetatable(self, Stylesheet)
 end
 
---- Styles are created on first use: a hue-shifted gradient and a glow in the text color.
----@param bg integer
+--- Styles are created on first use: a hue-shifted gradient of the text color.
 ---@param effects BlackModern.EffectsConfig
 ---@return BlackModern.Stylesheet
-local function derived(bg, effects)
+local function derived(effects)
   local styles = setmetatable({}, {
     __index = function(styles, rgb)
       local target = Color.shift_hue(rgb, effects.hue_shift)
-      local style = Style.new({
-        stops = target ~= rgb and { rgb, target } or nil,
-        glow = rgb,
-        alpha = effects.glow_opacity / 100,
-        radius = effects.glow_radius,
-      }, bg, effects) or false
+      local style = target ~= rgb and Style.new({ rgb, target }, effects.gradient_steps)
       styles[rgb] = style
       return style
     end,
@@ -70,15 +60,14 @@ end
 
 --- Highlight groups are wiped by `:highlight clear`: create a new one after |ColorScheme|.
 ---@param colors_name? string
----@param bg integer
 ---@param effects BlackModern.EffectsConfig
 ---@return BlackModern.Stylesheet
-function Stylesheet.new(colors_name, bg, effects)
+function Stylesheet.new(colors_name, effects)
   local palette = Palettes.get(colors_name)
   if palette and palette.effects then
-    return themed(palette, bg, effects)
+    return themed(palette, effects)
   end
-  return derived(bg, effects)
+  return derived(effects)
 end
 
 --- Where diagnostics count, errors take the error style and warnings suppress effects.

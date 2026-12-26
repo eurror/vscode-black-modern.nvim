@@ -1,5 +1,5 @@
 --- Palette registry. A palette is pure data: UI colors, syntax roles, font styles and,
---- optionally, the glow/gradient effect definitions of its color scheme.
+--- optionally, the gradient definitions of its color scheme.
 
 ---@class BlackModern.Palette
 ---@field name string Colorscheme name.
@@ -16,8 +16,6 @@
 
 ---@class BlackModern.EffectStyle
 ---@field stops? string[] Gradient stops.
----@field glow? integer Glow alpha (0..255); the glow takes the role color.
----@field radius? integer Glow radius in pixels, `effects.glow_radius` by default.
 ---@field preset? string Id that selects this gradient alone.
 
 local M = {}

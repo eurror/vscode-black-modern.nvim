@@ -1,4 +1,4 @@
---- Glow and gradient renderer. A single decoration provider draws ephemeral extmarks for
+--- Gradient renderer. A single decoration provider draws ephemeral extmarks for
 --- the rows Neovim is redrawing, so cost scales with the screen, not with the file.
 local BufferState = require('black-modern.effects.buffer')
 local Prefetcher = require('black-modern.effects.prefetcher')
@@ -100,7 +100,7 @@ end
 ---@private
 function Engine:refresh()
   self.stale = false
-  if self.effects.glow or self.effects.gradient then
+  if self.effects.gradient then
     self.renderer = Renderer.new(self.effects)
     return
   end

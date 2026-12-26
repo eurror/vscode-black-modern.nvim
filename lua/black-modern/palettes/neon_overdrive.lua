@@ -48,17 +48,16 @@ return {
   effects = {
     styles = {
       -- Synthwave
-      keyword = { stops = { '#ff2e97', '#ff8a3d' }, glow = 0xB3, radius = 12 },
+      keyword = { stops = { '#ff2e97', '#ff8a3d' } },
       -- Ice Hack
-      func = { stops = { '#00e5ff', '#b48cff' }, glow = 0x99, radius = 12 },
+      func = { stops = { '#00e5ff', '#b48cff' } },
       -- Toxic
-      constant = { stops = { '#39ff88', '#fcee0a' }, glow = 0x80, radius = 12 },
+      constant = { stops = { '#39ff88', '#fcee0a' } },
       -- Voltage
-      string = { stops = { '#fcee0a', '#ff9e40' }, glow = 0x66, radius = 12 },
+      string = { stops = { '#fcee0a', '#ff9e40' } },
       -- Plasma
-      type = { stops = { '#c77dff', '#ff5cc8' }, glow = 0x80, radius = 12 },
-      error = { glow = 0xB3, radius = 12 },
+      type = { stops = { '#c77dff', '#ff5cc8' } },
     },
-    error = { glow = 0xB3, radius = 12 },
+    error = {},
   },
 }
